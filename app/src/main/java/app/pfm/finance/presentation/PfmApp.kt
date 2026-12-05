@@ -10,9 +10,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.pfm.finance.R
-import app.pfm.finance.core.util.CurrencyCode
-import app.pfm.finance.presentation.accounts.AccountIdentityScreen
-import app.pfm.finance.presentation.accounts.AccountIdentityUiState
+import app.pfm.finance.presentation.accounts.AccountsDestination
+import app.pfm.finance.presentation.dashboard.DashboardDestination
 import app.pfm.finance.presentation.navigation.AccountsRoute
 import app.pfm.finance.presentation.navigation.ChartsRoute
 import app.pfm.finance.presentation.navigation.DashboardRoute
@@ -27,22 +26,15 @@ import app.pfm.finance.presentation.shell.LedgerScaffold
 import app.pfm.finance.presentation.shell.LedgerSection
 import app.pfm.finance.presentation.shell.PendingSection
 import app.pfm.finance.presentation.theme.ThemeMode
-import app.pfm.finance.presentation.transactions.TransactionEntryScreen
-import app.pfm.finance.presentation.transactions.TransactionEntryUiState
+import app.pfm.finance.presentation.transactions.TransactionEntryDestination
 
 @Composable
 fun PfmApp(
-    entryState: TransactionEntryUiState,
-    accountState: AccountIdentityUiState,
     optionsState: OptionsUiState,
-    onAmountChange: (String) -> Unit,
-    onConceptChange: (String) -> Unit,
-    onCurrencyChange: (CurrencyCode) -> Unit,
-    onCheckEntry: () -> Unit,
-    onAliasChange: (String) -> Unit,
-    onLastFourChange: (String) -> Unit,
-    onCheckAccount: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onMonthlyIncomeChange: (String) -> Unit,
+    onUsdExchangeRateChange: (String) -> Unit,
+    onSavePreferences: () -> Unit,
     onLeadDaysChange: (String) -> Unit,
     onCheckLeadDays: () -> Unit,
 ) {
@@ -64,17 +56,11 @@ fun PfmApp(
     ) {
         PfmNavHost(
             navController = navController,
-            entryState = entryState,
-            accountState = accountState,
             optionsState = optionsState,
-            onAmountChange = onAmountChange,
-            onConceptChange = onConceptChange,
-            onCurrencyChange = onCurrencyChange,
-            onCheckEntry = onCheckEntry,
-            onAliasChange = onAliasChange,
-            onLastFourChange = onLastFourChange,
-            onCheckAccount = onCheckAccount,
             onThemeChange = onThemeChange,
+            onMonthlyIncomeChange = onMonthlyIncomeChange,
+            onUsdExchangeRateChange = onUsdExchangeRateChange,
+            onSavePreferences = onSavePreferences,
             onLeadDaysChange = onLeadDaysChange,
             onCheckLeadDays = onCheckLeadDays,
         )
@@ -84,17 +70,11 @@ fun PfmApp(
 @Composable
 private fun PfmNavHost(
     navController: NavHostController,
-    entryState: TransactionEntryUiState,
-    accountState: AccountIdentityUiState,
     optionsState: OptionsUiState,
-    onAmountChange: (String) -> Unit,
-    onConceptChange: (String) -> Unit,
-    onCurrencyChange: (CurrencyCode) -> Unit,
-    onCheckEntry: () -> Unit,
-    onAliasChange: (String) -> Unit,
-    onLastFourChange: (String) -> Unit,
-    onCheckAccount: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onMonthlyIncomeChange: (String) -> Unit,
+    onUsdExchangeRateChange: (String) -> Unit,
+    onSavePreferences: () -> Unit,
     onLeadDaysChange: (String) -> Unit,
     onCheckLeadDays: () -> Unit,
 ) {
@@ -102,25 +82,14 @@ private fun PfmNavHost(
         navController = navController,
         startDestination = TransactionEntryRoute,
     ) {
-            composable<TransactionEntryRoute> {
-                TransactionEntryScreen(
-                    state = entryState,
-                    onAmountChange = onAmountChange,
-                    onConceptChange = onConceptChange,
-                    onCurrencyChange = onCurrencyChange,
-                    onCheckFormat = onCheckEntry,
-                )
-            }
+        composable<TransactionEntryRoute> {
+            TransactionEntryDestination()
+        }
             composable<DashboardRoute> {
-                PendingSection(title = stringResource(R.string.section_dashboard))
+                DashboardDestination()
             }
             composable<AccountsRoute> {
-                AccountIdentityScreen(
-                    state = accountState,
-                    onAliasChange = onAliasChange,
-                    onLastFourChange = onLastFourChange,
-                    onCheckFormat = onCheckAccount,
-                )
+                AccountsDestination()
             }
             composable<ChartsRoute> {
                 PendingSection(title = stringResource(R.string.section_charts))
@@ -138,6 +107,9 @@ private fun PfmNavHost(
                 OptionsScreen(
                     state = optionsState,
                     onThemeChange = onThemeChange,
+                    onMonthlyIncomeChange = onMonthlyIncomeChange,
+                    onUsdExchangeRateChange = onUsdExchangeRateChange,
+                    onSavePreferences = onSavePreferences,
                     onLeadDaysChange = onLeadDaysChange,
                     onCheckLeadDays = onCheckLeadDays,
                 )
