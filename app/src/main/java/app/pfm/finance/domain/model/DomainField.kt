@@ -1,0 +1,21 @@
+package app.pfm.finance.domain.model
+
+enum class DomainField {
+    NAME,
+    ALIAS,
+    LAST_FOUR_DIGITS,
+    INITIAL_BALANCE,
+    CURRENT_BALANCE,
+    INITIAL_DEBT,
+    CURRENT_DEBT,
+    MINIMUM_MONTHLY_PAYMENT,
+    ANNUAL_INTEREST_RATE,
+    CUTOFF_DAY,
+    PAYMENT_DUE_DAY,
+    CONCEPT,
+    AMOUNT,
+    MONTHLY_INCOME,
+    USD_TO_MXN_RATE,
+    MIN_AMOUNT,
+    MAX_AMOUNT,
+}

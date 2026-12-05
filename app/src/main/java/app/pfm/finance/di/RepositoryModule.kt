@@ -1,0 +1,35 @@
+package app.pfm.finance.di
+
+import app.pfm.finance.data.repository.DataStorePreferencesRepository
+import app.pfm.finance.data.repository.RoomAccountRepository
+import app.pfm.finance.data.repository.RoomCategoryRepository
+import app.pfm.finance.data.repository.RoomTransactionRepository
+import app.pfm.finance.domain.repository.AccountRepository
+import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.TransactionRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    @Binds
+    @Singleton
+    abstract fun bindAccountRepository(impl: RoomAccountRepository): AccountRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCategoryRepository(impl: RoomCategoryRepository): CategoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTransactionRepository(impl: RoomTransactionRepository): TransactionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPreferencesRepository(impl: DataStorePreferencesRepository): PreferencesRepository
+}

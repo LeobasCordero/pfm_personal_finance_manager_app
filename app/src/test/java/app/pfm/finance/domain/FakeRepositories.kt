@@ -1,0 +1,152 @@
+package app.pfm.finance.domain
+
+import app.pfm.finance.domain.model.Account
+import app.pfm.finance.domain.model.AppPreferences
+import app.pfm.finance.domain.model.AppThemeMode
+import app.pfm.finance.domain.model.Category
+import app.pfm.finance.domain.model.CategoryType
+import app.pfm.finance.domain.model.Transaction
+import app.pfm.finance.domain.model.TransactionFilter
+import app.pfm.finance.domain.model.YearMonthKey
+import app.pfm.finance.domain.repository.AccountRepository
+import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.TransactionRepository
+import java.math.BigDecimal
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Instant
+
+internal class FakeAccountRepository : AccountRepository {
+    private val accounts = MutableStateFlow<Map<Long, Account>>(emptyMap())
+    private var nextId = 1L
+
+    override fun observeActiveAccounts(): Flow<List<Account>> =
+        accounts.map { map -> map.values.filter { it.isActive } }
+
+    override fun observeAllAccounts(): Flow<List<Account>> =
+        accounts.map { map -> map.values.toList() }
+
+    override suspend fun getById(id: Long): Account? = accounts.value[id]
+
+    override suspend fun save(account: Account): Long {
+        val assignedId = if (account.id == 0L) nextId++ else account.id
+        val saved = account.copy(id = assignedId)
+        accounts.value = accounts.value + (assignedId to saved)
+        return assignedId
+    }
+
+    override suspend fun deactivate(id: Long) {
+        val existing = accounts.value[id] ?: return
+        accounts.value = accounts.value + (id to existing.copy(isActive = false))
+    }
+}
+
+internal class FakeCategoryRepository : CategoryRepository {
+    private val categories = MutableStateFlow<Map<Long, Category>>(emptyMap())
+    private var nextId = 1L
+
+    override fun observeActiveCategories(type: CategoryType?): Flow<List<Category>> =
+        categories.map { map ->
+            map.values.filter { it.isActive && (type == null || it.type == type) }
+        }
+
+    override suspend fun getById(id: Long): Category? = categories.value[id]
+
+    override suspend fun save(category: Category): Long {
+        val assignedId = if (category.id == 0L) nextId++ else category.id
+        val saved = category.copy(id = assignedId)
+        categories.value = categories.value + (assignedId to saved)
+        return assignedId
+    }
+
+    override suspend fun deactivate(id: Long) {
+        val existing = categories.value[id] ?: return
+        categories.value = categories.value + (id to existing.copy(isActive = false))
+    }
+}
+
+internal class FakeTransactionRepository(
+    private val accountRepository: FakeAccountRepository,
+) : TransactionRepository {
+    private val transactions = MutableStateFlow<Map<Long, Transaction>>(emptyMap())
+    private var nextId = 1L
+
+    override suspend fun recordTransaction(
+        transaction: Transaction,
+        updatedSource: Account,
+        updatedTarget: Account?,
+    ): Long {
+        val assignedId = if (transaction.id == 0L) nextId++ else transaction.id
+        val saved = transaction.copy(id = assignedId)
+        accountRepository.save(updatedSource)
+        if (updatedTarget != null) {
+            accountRepository.save(updatedTarget)
+        }
+        transactions.value = transactions.value + (assignedId to saved)
+        return assignedId
+    }
+
+    override fun observeFiltered(filter: TransactionFilter): Flow<List<Transaction>> =
+        transactions.map { map ->
+            map.values
+                .filter { tx -> matchesFilter(tx, filter) }
+                .sortedByDescending { it.date }
+        }
+
+    override suspend fun getById(id: Long): Transaction? = transactions.value[id]
+
+    private fun matchesFilter(tx: Transaction, filter: TransactionFilter): Boolean =
+        matchesDateRange(tx, filter) &&
+            matchesRelations(tx, filter) &&
+            matchesAmountAndConcept(tx, filter)
+
+    private fun matchesDateRange(tx: Transaction, filter: TransactionFilter): Boolean {
+        val afterStart = filter.startDate == null || tx.date >= filter.startDate
+        val beforeEnd = filter.endDate == null || tx.date <= filter.endDate
+        return afterStart && beforeEnd
+    }
+
+    private fun matchesRelations(tx: Transaction, filter: TransactionFilter): Boolean {
+        val accountOk = filter.accountId == null ||
+            tx.accountId == filter.accountId ||
+            tx.targetAccountId == filter.accountId
+        val categoryOk = filter.categoryId == null || tx.categoryId == filter.categoryId
+        val typeOk = filter.type == null || tx.type == filter.type
+        return accountOk && categoryOk && typeOk
+    }
+
+    private fun matchesAmountAndConcept(tx: Transaction, filter: TransactionFilter): Boolean {
+        val minOk = filter.minAmount == null || tx.amount >= filter.minAmount
+        val maxOk = filter.maxAmount == null || tx.amount <= filter.maxAmount
+        val conceptOk = filter.conceptQuery.isNullOrBlank() ||
+            tx.concept.contains(filter.conceptQuery, ignoreCase = true)
+        return minOk && maxOk && conceptOk
+    }
+}
+
+internal class FakePreferencesRepository : PreferencesRepository {
+    private val state = MutableStateFlow(AppPreferences())
+
+    override fun observePreferences(): Flow<AppPreferences> = state
+
+    override suspend fun updateThemeMode(mode: AppThemeMode) {
+        state.value = state.value.copy(themeMode = mode)
+    }
+
+    override suspend fun updateMonthlyIncome(income: BigDecimal) {
+        state.value = state.value.copy(monthlyIncome = income)
+    }
+
+    override suspend fun updateUsdExchangeRate(rate: BigDecimal, updatedAt: Instant) {
+        state.value = state.value.copy(
+            usdToMxnRate = rate,
+            lastExchangeRateUpdate = updatedAt,
+        )
+    }
+
+    override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {
+        state.value = state.value.copy(lastReconciledMonth = yearMonth)
+    }
+}
