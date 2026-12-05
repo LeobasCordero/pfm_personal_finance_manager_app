@@ -10,7 +10,7 @@ La primera iteración del plan necesita una base Android en Compose, sin Room ni
 
 - Compilar una app debug instalable en local.
 - Dejar el alta como destino inicial y los topes de captura en `:core:util`.
-- Fijar CI, OpenAPI esqueleto, icono, temas, reglas, skills y agentes.
+- Fijar CI, OpenAPI esqueleto, icono, temas, reglas y agentes. Las skills ajenas y GSD se regeneran en local y quedan fuera de git.
 
 **Non-Goals:**
 

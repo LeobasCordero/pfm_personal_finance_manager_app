@@ -9,7 +9,7 @@ El repositorio solo tiene el plan y el gitignore. Hace falta una base que compil
 - Proyecto Gradle con Hilt vacío, `:core:util`, temas, navegación e icono.
 - JDK fijado en Temurin 17.0.21.1 y CI que comprueba esa versión, valida OpenSpec y el OpenAPI, corre Detekt y pruebas, arma el APK de depuración y lo borra.
 - Campos compartidos que rechazan negativos, decimales de más y texto que pasa el máximo.
-- OpenSpec, reglas, skills y agentes para Cursor y Antigravity.
+- OpenSpec, reglas y agentes del proyecto para Cursor y Antigravity. Las skills de terceros y GSD se instalan en local y no se versionan.
 - README en español y en inglés para la instalación local. No hay publicación en Google Play.
 
 ## Capabilities

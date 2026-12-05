@@ -18,6 +18,20 @@ En esta etapa la app se instala en un teléfono o emulador de prueba desde Andro
 2. Instala el Android SDK y define `ANDROID_HOME`, o crea `local.properties` en la raíz con `sdk.dir`. Ese archivo no se versiona.
 3. Clona este repositorio.
 
+## Skills y librerías locales
+
+El repositorio versiona las reglas y los agentes de este proyecto, en `.cursor/` y `.agents/`. No versiona skills de terceros ni librerías que cada máquina puede volver a generar. Eso incluye GSD, las skills de OpenSpec, Compose, Android y `frontend-design`.
+
+Desde la raíz, con Node.js:
+
+```bash
+npx @opengsd/gsd-core@latest --cursor --local
+npx @opengsd/gsd-core@latest --antigravity --local
+npx @fission-ai/openspec@2.1.1 init --tools cursor,antigravity --scope project
+```
+
+Esas carpetas quedan ignoradas. Si una skill contradice una regla del repositorio o un spec de OpenSpec, manda el repositorio.
+
 ## Compilar e instalar
 
 Desde la raíz, con el JDK 17.0.21.1 al frente del `PATH`:

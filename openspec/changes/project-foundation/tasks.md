@@ -4,7 +4,7 @@
 
 - [x] 1.1 Fijar Temurin 17.0.21.1 en `.java-version`, el README y el workflow
 - [x] 1.2 Inicializar OpenSpec con perfil ampliado para Cursor y Antigravity
-- [x] 1.3 Instalar las skills viables y las reglas, agentes y ambos README
+- [x] 1.3 Instalar en local las skills viables, sin versionarlas, y versionar las reglas, los agentes y ambos README
 
 ## 2. App
 

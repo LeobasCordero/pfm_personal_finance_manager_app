@@ -18,6 +18,20 @@ At this stage the app is installed on a test phone or emulator from Android Stud
 2. Install the Android SDK and set `ANDROID_HOME`, or create `local.properties` at the root with `sdk.dir`. That file is not versioned.
 3. Clone this repository.
 
+## Local skills and libraries
+
+The repository versions this project's rules and agents, under `.cursor/` and `.agents/`. It does not version third-party skills or libraries each machine can regenerate. That includes GSD, the OpenSpec skills, and the Compose, Android, and `frontend-design` skills.
+
+From the root, with Node.js:
+
+```bash
+npx @opengsd/gsd-core@latest --cursor --local
+npx @opengsd/gsd-core@latest --antigravity --local
+npx @fission-ai/openspec@2.1.1 init --tools cursor,antigravity --scope project
+```
+
+Those directories stay ignored. If a skill contradicts a repository rule or an OpenSpec spec, the repository wins.
+
 ## Build and install
 
 From the root, with JDK 17.0.21.1 first on `PATH`:
