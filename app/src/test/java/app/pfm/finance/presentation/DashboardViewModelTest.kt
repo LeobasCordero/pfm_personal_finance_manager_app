@@ -8,6 +8,8 @@ import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.domain.model.YearMonthKey
+import app.pfm.finance.domain.usecase.CheckMonthRolloverUseCase
 import app.pfm.finance.domain.usecase.ObserveDashboardSummaryUseCase
 import app.pfm.finance.presentation.dashboard.DashboardViewModel
 import java.math.BigDecimal
@@ -17,6 +19,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -70,6 +73,54 @@ class DashboardViewModelTest : MainDispatcherRule() {
         assertEquals(BigDecimal("0.00"), summary.monthlyIncomeMxn)
         assertEquals(BigDecimal("0.00"), summary.monthlyExpenseMxn)
         assertTrue(summary.activeAccounts.isEmpty())
+    }
+
+    @Test
+    fun flagsRolloverWhenActiveAccountsExistAndLastReconciledMonthIsAbsentOrEarlier() = runTest(dispatcher) {
+        val accountRepository = FakeAccountRepository()
+        val transactionRepository = FakeTransactionRepository(accountRepository)
+        val preferencesRepository = FakePreferencesRepository()
+
+        seedMixedAccounts(accountRepository)
+        val viewModel = createViewModel(accountRepository, transactionRepository, preferencesRepository)
+
+        val initialState = viewModel.state.first { !it.isLoading }
+        val initialRollover = assertNotNull(initialState.rolloverStatus)
+        assertTrue(initialRollover.needsReconciliation)
+
+        val earlierMonth = YearMonthKey(year = initialRollover.currentMonth.year - 1, month = 12)
+        preferencesRepository.updateLastReconciledMonth(earlierMonth)
+
+        val updatedState = viewModel.state.first { it.rolloverStatus?.lastReconciledMonth == earlierMonth }
+        val updatedRollover = assertNotNull(updatedState.rolloverStatus)
+        assertTrue(updatedRollover.needsReconciliation)
+    }
+
+    @Test
+    fun confirmMonthRolloverPersistsCurrentMonthAndClearsReconciliationFlag() = runTest(dispatcher) {
+        val accountRepository = FakeAccountRepository()
+        val transactionRepository = FakeTransactionRepository(accountRepository)
+        val preferencesRepository = FakePreferencesRepository()
+
+        seedMixedAccounts(accountRepository)
+        val viewModel = createViewModel(accountRepository, transactionRepository, preferencesRepository)
+        backgroundScope.launch(dispatcher) {
+            viewModel.state.collect {}
+        }
+
+        val beforeState = viewModel.state.first { !it.isLoading }
+        val beforeRollover = assertNotNull(beforeState.rolloverStatus)
+        assertTrue(beforeRollover.needsReconciliation)
+
+        viewModel.onConfirmMonthRollover()
+
+        val persistedMonth = preferencesRepository.observePreferences().first().lastReconciledMonth
+        assertEquals(beforeRollover.currentMonth, persistedMonth)
+
+        val afterState = viewModel.state.first { it.rolloverStatus?.needsReconciliation == false }
+        val afterRollover = assertNotNull(afterState.rolloverStatus)
+        assertFalse(afterRollover.needsReconciliation)
+        assertFalse(afterState.isConfirmingRollover)
     }
 
     private suspend fun seedMixedAccounts(repository: FakeAccountRepository): SeededAccounts {
@@ -178,6 +229,10 @@ class DashboardViewModelTest : MainDispatcherRule() {
         observeDashboardSummaryUseCase = ObserveDashboardSummaryUseCase(
             accountRepository = accountRepository,
             transactionRepository = transactionRepository,
+            preferencesRepository = preferencesRepository,
+        ),
+        checkMonthRolloverUseCase = CheckMonthRolloverUseCase(
+            accountRepository = accountRepository,
             preferencesRepository = preferencesRepository,
         ),
     )

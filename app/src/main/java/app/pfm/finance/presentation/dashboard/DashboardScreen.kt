@@ -37,6 +37,7 @@ fun DashboardDestination(
     val state by viewModel.state.collectAsStateWithLifecycle()
     DashboardScreen(
         state = state,
+        onConfirmMonthRollover = viewModel::onConfirmMonthRollover,
         modifier = modifier,
     )
 }
@@ -44,6 +45,7 @@ fun DashboardDestination(
 @Composable
 fun DashboardScreen(
     state: DashboardUiState,
+    onConfirmMonthRollover: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -66,6 +68,14 @@ fun DashboardScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val rolloverStatus = state.rolloverStatus
+            if (rolloverStatus != null && rolloverStatus.needsReconciliation) {
+                MonthRolloverBanner(
+                    monthLabel = rolloverStatus.currentMonth.formatIso(),
+                    isConfirming = state.isConfirmingRollover,
+                    onConfirm = onConfirmMonthRollover,
+                )
+            }
             DashboardOverviewSection(summary = summary)
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             DashboardMonthSection(summary = summary)
