@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,23 +24,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
+import app.pfm.finance.core.util.CaptureValidator
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.presentation.components.IntegerRangeField
+import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerPalette
 import app.pfm.finance.presentation.theme.LedgerSpacing
+import app.pfm.finance.presentation.theme.LedgerType
 import app.pfm.finance.presentation.theme.ThemeMode
 
 @Composable
 fun OptionsScreen(
     state: OptionsUiState,
     onThemeChange: (ThemeMode) -> Unit,
+    onMonthlyIncomeChange: (String) -> Unit,
+    onUsdExchangeRateChange: (String) -> Unit,
+    onSavePreferences: () -> Unit,
     onLeadDaysChange: (String) -> Unit,
     onCheckLeadDays: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = LedgerSpacing.s16),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = LedgerSpacing.s16)
+            .padding(bottom = LedgerSpacing.s24),
         verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
     ) {
         Text(
@@ -56,6 +71,12 @@ fun OptionsScreen(
                 onSelect = { onThemeChange(mode) },
             )
         }
+        FinancialPreferencesSection(
+            state = state,
+            onMonthlyIncomeChange = onMonthlyIncomeChange,
+            onUsdExchangeRateChange = onUsdExchangeRateChange,
+            onSavePreferences = onSavePreferences,
+        )
         IntegerRangeField(
             value = state.leadDays,
             label = stringResource(R.string.options_lead_days),
@@ -78,6 +99,72 @@ fun OptionsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun FinancialPreferencesSection(
+    state: OptionsUiState,
+    onMonthlyIncomeChange: (String) -> Unit,
+    onUsdExchangeRateChange: (String) -> Unit,
+    onSavePreferences: () -> Unit,
+) {
+    DecimalPreferenceField(
+        value = state.monthlyIncome,
+        label = stringResource(R.string.options_monthly_income),
+        onValueChange = onMonthlyIncomeChange,
+    )
+    DecimalPreferenceField(
+        value = state.usdExchangeRate,
+        label = stringResource(R.string.options_usd_exchange_rate),
+        onValueChange = onUsdExchangeRateChange,
+    )
+    Button(
+        onClick = onSavePreferences,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.options_save))
+    }
+    val error = state.preferencesError
+    if (error != null) {
+        Text(
+            text = domainErrorText(error),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+        )
+    } else if (state.preferencesSaved) {
+        Text(
+            text = stringResource(R.string.options_saved),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun DecimalPreferenceField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { proposed ->
+            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, CurrencyCode.MXN)
+            if (sanitized != null) {
+                onValueChange(sanitized)
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        prefix = { Text(stringResource(R.string.currency_mxn)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        textStyle = LedgerType.amount.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
+        ),
+    )
 }
 
 @Composable
