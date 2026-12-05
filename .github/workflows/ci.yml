@@ -11,11 +11,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Set up Temurin
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17.0.21.1"
+      - name: Set up Temurin 17.0.21.1
+        run: |
+          set -euo pipefail
+          jdk_dir="$RUNNER_TEMP/temurin-17.0.21.1"
+          mkdir -p "$jdk_dir"
+          curl -fsSL \
+            "https://api.adoptium.net/v3/binary/version/jdk-17.0.21.1%2B2/linux/x64/jdk/hotspot/normal/eclipse" \
+            -o "$RUNNER_TEMP/temurin.tar.gz"
+          tar -xzf "$RUNNER_TEMP/temurin.tar.gz" -C "$jdk_dir" --strip-components=1
+          rm -f "$RUNNER_TEMP/temurin.tar.gz"
+          echo "JAVA_HOME=$jdk_dir" >> "$GITHUB_ENV"
+          echo "$jdk_dir/bin" >> "$GITHUB_PATH"
 
       - name: Require the pinned JDK
         run: |
@@ -46,7 +53,7 @@ jobs:
         run: npx --yes @redocly/cli@1.34.5 lint openapi/pfm.openapi.yaml
 
       - name: Detekt and unit tests
-        run: ./gradlew detekt :core:util:test --no-daemon
+        run: ./gradlew detekt :core:util:test :app:testDebugUnitTest --no-daemon
 
       - name: Assemble debug with an ephemeral keystore
         run: |
