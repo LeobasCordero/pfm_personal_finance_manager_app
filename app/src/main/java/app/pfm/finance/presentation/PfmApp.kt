@@ -23,6 +23,7 @@ import app.pfm.finance.presentation.navigation.TransactionEntryRoute
 import app.pfm.finance.presentation.options.OptionsScreen
 import app.pfm.finance.presentation.options.OptionsUiState
 import app.pfm.finance.presentation.recommendations.StrategiesDestination
+import app.pfm.finance.presentation.reports.ReportsDestination
 import app.pfm.finance.presentation.shell.LedgerScaffold
 import app.pfm.finance.presentation.shell.LedgerSection
 import app.pfm.finance.presentation.shell.PendingSection
@@ -96,7 +97,7 @@ private fun PfmNavHost(
                 PendingSection(title = stringResource(R.string.section_charts))
             }
             composable<ReportsRoute> {
-                PendingSection(title = stringResource(R.string.section_reports))
+                ReportsDestination()
             }
             composable<StrategiesRoute> {
                 StrategiesDestination()
