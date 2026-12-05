@@ -52,6 +52,12 @@ android {
         compose = true
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.all {
+            it.useTestNG()
+        }
+    }
 }
 
 dependencies {
@@ -74,6 +80,21 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.datastore.preferences)
+    implementation(libs.kotlinx.datetime)
+
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.testng)
+    testImplementation(libs.coroutines.test)
+    testImplementation(libs.room.testing)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 detekt {
