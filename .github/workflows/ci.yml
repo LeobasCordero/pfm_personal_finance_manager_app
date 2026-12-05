@@ -30,11 +30,12 @@ jobs:
           java -version 2>&1 | tee java-version.txt
           grep -q "17.0.21.1" java-version.txt
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          (yes || true) | "$sdkmanager_bin" --licenses >/dev/null
+          "$sdkmanager_bin" "platforms;android-37.2" "build-tools;36.0.0" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
