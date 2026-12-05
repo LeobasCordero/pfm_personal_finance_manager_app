@@ -1,0 +1,142 @@
+package app.pfm.finance.presentation.options
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import app.pfm.finance.R
+import app.pfm.finance.core.util.CaptureLimits
+import app.pfm.finance.presentation.components.IntegerRangeField
+import app.pfm.finance.presentation.theme.LedgerPalette
+import app.pfm.finance.presentation.theme.LedgerSpacing
+import app.pfm.finance.presentation.theme.ThemeMode
+
+@Composable
+fun OptionsScreen(
+    state: OptionsUiState,
+    onThemeChange: (ThemeMode) -> Unit,
+    onLeadDaysChange: (String) -> Unit,
+    onCheckLeadDays: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(horizontal = LedgerSpacing.s16),
+        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+    ) {
+        Text(
+            text = stringResource(R.string.options_heading),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(top = LedgerSpacing.s24),
+        )
+        Text(
+            text = stringResource(R.string.options_theme),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ThemeMode.entries.forEach { mode ->
+            ThemeChoice(
+                mode = mode,
+                selected = mode == state.theme,
+                onSelect = { onThemeChange(mode) },
+            )
+        }
+        IntegerRangeField(
+            value = state.leadDays,
+            label = stringResource(R.string.options_lead_days),
+            maxDigits = CaptureLimits.DAY_MAX_DIGITS,
+            issue = state.leadDaysIssue,
+            onValueChange = onLeadDaysChange,
+            modifier = Modifier.padding(top = LedgerSpacing.s8),
+        )
+        Button(
+            onClick = onCheckLeadDays,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.entry_check))
+        }
+        if (state.leadDaysAccepted) {
+            Text(
+                text = stringResource(R.string.format_valid),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeChoice(
+    mode: ThemeMode,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    val label = stringResource(mode.labelRes())
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = LedgerSpacing.s48)
+                .selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = onSelect,
+                )
+                .padding(vertical = LedgerSpacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        ) {
+            PaperSwatch(color = mode.swatch())
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (selected) {
+            HorizontalDivider(thickness = LedgerSpacing.s4, color = MaterialTheme.colorScheme.primary)
+        } else {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+@Composable
+private fun PaperSwatch(color: Color) {
+    Canvas(
+        modifier = Modifier
+            .width(LedgerSpacing.s32)
+            .height(LedgerSpacing.s24),
+    ) {
+        drawRect(color)
+        val bar = size.height / 6f
+        drawRect(
+            color = LedgerPalette.accent,
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - bar),
+            size = androidx.compose.ui.geometry.Size(size.width, bar),
+        )
+    }
+}
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.Paper -> R.string.theme_paper
+    ThemeMode.Ink -> R.string.theme_ink
+    ThemeMode.Carbon -> R.string.theme_carbon
+}
+
+private fun ThemeMode.swatch(): Color = when (this) {
+    ThemeMode.Paper -> LedgerPalette.paperBackground
+    ThemeMode.Ink -> LedgerPalette.inkBackground
+    ThemeMode.Carbon -> LedgerPalette.carbonBackground
+}

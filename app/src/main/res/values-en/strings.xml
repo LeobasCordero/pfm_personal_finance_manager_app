@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Personal Financial Manager</string>
+    <string name="open_index">Index</string>
+    <string name="index_title">Index</string>
+    <string name="section_entry">Entry</string>
+    <string name="section_dashboard">Dashboard</string>
+    <string name="section_accounts">Accounts</string>
+    <string name="section_charts">Charts</string>
+    <string name="section_reports">Report</string>
+    <string name="section_strategies">Strategies</string>
+    <string name="section_goals">Goals</string>
+    <string name="section_options">Options</string>
+    <string name="section_pending">This section is completed in a later change.</string>
+    <string name="entry_heading">New movement</string>
+    <string name="entry_amount">Amount</string>
+    <string name="entry_concept">Concept</string>
+    <string name="entry_currency">Currency</string>
+    <string name="entry_check">Check format</string>
+    <string name="format_valid">The format is valid.</string>
+    <string name="currency_mxn">MXN</string>
+    <string name="currency_usd">USD</string>
+    <string name="currency_jpy">JPY</string>
+    <string name="currency_cad">CAD</string>
+    <string name="accounts_heading">Account identification</string>
+    <string name="accounts_alias">Alias</string>
+    <string name="accounts_last_four">Last 4 digits</string>
+    <string name="options_heading">Options</string>
+    <string name="options_theme">Theme</string>
+    <string name="options_lead_days">Days in advance</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_ink">Ink</string>
+    <string name="theme_carbon">Carbon</string>
+    <string name="error_negative">The amount does not accept negative values.</string>
+    <string name="error_not_positive">The amount has to be greater than zero.</string>
+    <string name="error_not_a_number">Enter an amount.</string>
+    <string name="error_too_many_decimals">This currency does not accept that many decimals.</string>
+    <string name="error_too_many_digits">The amount exceeds the digit limit.</string>
+    <string name="error_out_of_range">The value is outside the range.</string>
+    <string name="error_not_integer">Enter an integer inside the range.</string>
+    <string name="error_last_digits">Enter exactly 4 digits.</string>
+    <string name="error_text_too_long">The text exceeds the limit.</string>
+</resources>

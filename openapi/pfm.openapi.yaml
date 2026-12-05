@@ -1,0 +1,251 @@
+openapi: 3.0.3
+info:
+  title: Personal Financial Manager integrations
+  version: 0.1.0
+  description: >
+    Skeleton of the external contracts used by Personal Financial Manager.
+    Product behavior lives in OpenSpec. This file is validated in CI and is not published.
+servers:
+  - url: https://api.frankfurter.app
+    description: Frankfurter exchange rates
+  - url: https://www.googleapis.com
+    description: Google Drive
+  - url: https://generativelanguage.googleapis.com
+    description: Gemini API
+  - url: http://127.0.0.1:8765
+    description: Loopback MCP server on the same phone
+security: []
+tags:
+  - name: exchange-rate
+    description: One daily Frankfurter call for USD, JPY and CAD against MXN
+  - name: drive
+    description: A single backup file in /backup-mpf/
+  - name: gemini
+    description: In-memory receipt interpretation when a key is present on the phone
+  - name: mcp
+    description: Debug-only tools bound to 127.0.0.1
+paths:
+  /latest:
+    get:
+      tags: [exchange-rate]
+      operationId: getFrankfurterRates
+      summary: Latest USD, JPY and CAD rates against MXN
+      security: []
+      servers:
+        - url: https://api.frankfurter.app
+          description: Frankfurter
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [MXN]
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            example: USD,JPY,CAD
+      responses:
+        "200":
+          description: One valid rate snapshot for the day
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExchangeRateSnapshot"
+        "400":
+          description: The query was rejected
+        "503":
+          description: The call failed and the app keeps the previous snapshot
+  /upload/drive/v3/files:
+    post:
+      tags: [drive]
+      operationId: uploadBackupFile
+      summary: Upload the single backup file into /backup-mpf/
+      security:
+        - driveOauth: []
+      servers:
+        - url: https://www.googleapis.com
+          description: Google Drive
+      parameters:
+        - name: uploadType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [multipart]
+      requestBody:
+        required: true
+        content:
+          multipart/related:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: The new backup replaced the previous file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFile"
+        "401":
+          description: The Drive session is missing
+  /drive/v3/files/{fileId}:
+    delete:
+      tags: [drive]
+      operationId: deletePreviousBackup
+      summary: Remove the previous backup so the folder keeps one file
+      security:
+        - driveOauth: []
+      servers:
+        - url: https://www.googleapis.com
+          description: Google Drive
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The previous file was deleted
+        "404":
+          description: There was no previous file
+  /v1beta/models/{model}:generateContent:
+    post:
+      tags: [gemini]
+      operationId: interpretReceipt
+      summary: Interpret a receipt image held only in memory
+      security:
+        - geminiApiKey: []
+      servers:
+        - url: https://generativelanguage.googleapis.com
+          description: Gemini API
+      parameters:
+        - name: model
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: true
+          description: Supplied by the person using the app. Never stored in the repository.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeminiRequest"
+      responses:
+        "200":
+          description: Amount, date and concept suggested for the entry form
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeminiResponse"
+        "400":
+          description: The request was rejected
+  /mcp:
+    post:
+      tags: [mcp]
+      operationId: callLocalMcpTool
+      summary: Call a debug-only tool on the same phone
+      description: >
+        Listens on 127.0.0.1 only, in debug builds, and stays off until the person enables it.
+        Tools are add_transaction, get_account_balances, get_debt_recommendations and list_categories.
+      servers:
+        - url: http://127.0.0.1:8765
+          description: Loopback MCP server
+      security:
+        - deviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/McpCall"
+      responses:
+        "200":
+          description: Tool result
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          description: The device token does not match
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: Token generated on the device. It is not written to the repository.
+    driveOauth:
+      type: http
+      scheme: bearer
+      description: Google Drive access token for the backup folder. It is not stored in git.
+    geminiApiKey:
+      type: apiKey
+      in: query
+      name: key
+      description: Key typed on the phone. It has no default and is absent from backups and git.
+  schemas:
+    ExchangeRateSnapshot:
+      type: object
+      required: [base, date, rates]
+      properties:
+        base:
+          type: string
+          enum: [MXN]
+        date:
+          type: string
+          format: date
+        rates:
+          type: object
+          required: [USD, JPY, CAD]
+          properties:
+            USD:
+              type: number
+            JPY:
+              type: number
+            CAD:
+              type: number
+    DriveFile:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Generation date plus the .pfmbackup suffix
+    GeminiRequest:
+      type: object
+      required: [contents]
+      properties:
+        contents:
+          type: array
+          items:
+            type: object
+    GeminiResponse:
+      type: object
+      properties:
+        candidates:
+          type: array
+          items:
+            type: object
+    McpCall:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          enum:
+            - add_transaction
+            - get_account_balances
+            - get_debt_recommendations
+            - list_categories
+        arguments:
+          type: object

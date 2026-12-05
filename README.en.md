@@ -1,0 +1,38 @@
+# Personal Financial Manager
+
+Native Android app for recording movements, accounts, and debts. The visible name is not translated. The application id is `app.pfm.finance`.
+
+At this stage the app is installed on a test phone or emulator from Android Studio or with `adb`. There is no store listing, publishing signature, or release channel.
+
+![Mark](docs/images/mark.svg)
+
+## Requirements
+
+- Eclipse Temurin **17.0.21.1** (Adoptium). `java -version` must contain `17.0.21.1`.
+- Android SDK with platform 37.2 and build-tools. The app compiles against that platform and declares `targetSdk` 36.
+- A test phone or emulator on Android 7.0 (API 24) or newer.
+
+## Set up the environment
+
+1. Install Temurin 17.0.21.1 from [Adoptium](https://adoptium.net/temurin/releases/?version=17).
+2. Install the Android SDK and set `ANDROID_HOME`, or create `local.properties` at the root with `sdk.dir`. That file is not versioned.
+3. Clone this repository.
+
+## Build and install
+
+From the root, with JDK 17.0.21.1 first on `PATH`:
+
+```bash
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Android Studio opens the same project and runs the debug variant. The debug keystore stays on the machine of the person testing, outside the repository.
+
+When the app opens, the screen is the movement entry. The index reaches the dashboard, accounts, charts, report, strategies, goals, and options. Opening the app again returns to the entry.
+
+## MCP
+
+The phone MCP server arrives in a later change. When it exists, it will listen only on `127.0.0.1`, only in debug builds, and it will stay off until the person turns it on from that same phone. The screen will show the port, a token generated on the device, and a block to paste into the AI client installed on that phone. The tools will be `add_transaction`, `get_account_balances`, `get_debt_recommendations`, and `list_categories`. The token is not written in this file or in the repository.
+
+The Spanish guide is in [README.md](README.md).

@@ -1,0 +1,149 @@
+package app.pfm.finance.presentation.components
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import app.pfm.finance.R
+import app.pfm.finance.core.util.CaptureIssue
+import app.pfm.finance.core.util.CaptureValidator
+import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.presentation.theme.LedgerType
+
+@Composable
+fun AmountField(
+    amount: String,
+    currency: CurrencyCode,
+    issue: CaptureIssue?,
+    onAmountChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currencyLabel = stringResource(currency.labelRes())
+    OutlinedTextField(
+        value = amount,
+        onValueChange = { proposed ->
+            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, currency)
+            if (sanitized != null) {
+                onAmountChange(sanitized)
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        textStyle = LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface),
+        label = { Text(stringResource(R.string.entry_amount)) },
+        prefix = { Text(currencyLabel) },
+        supportingText = {
+            if (issue != null) {
+                Text(CaptureIssueText(issue))
+            }
+        },
+        isError = issue != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (currency.minorUnitScale == 0) {
+                KeyboardType.Number
+            } else {
+                KeyboardType.Decimal
+            },
+        ),
+    )
+}
+
+@Composable
+fun BoundedTextField(
+    value: String,
+    label: String,
+    maxLength: Int,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { proposed ->
+            onValueChange(CaptureValidator.sanitizeBoundedText(proposed, maxLength))
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+@Composable
+fun IntegerRangeField(
+    value: String,
+    label: String,
+    maxDigits: Int,
+    issue: CaptureIssue?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { proposed ->
+            val sanitized = CaptureValidator.sanitizeIntegerInput(proposed, maxDigits)
+            if (sanitized != null) {
+                onValueChange(sanitized)
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        supportingText = {
+            if (issue != null) {
+                Text(CaptureIssueText(issue))
+            }
+        },
+        isError = issue != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        textStyle = LedgerType.amount.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
+        ),
+    )
+}
+
+@Composable
+fun LastFourDigitsField(
+    value: String,
+    issue: CaptureIssue?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { proposed ->
+            val sanitized = CaptureValidator.sanitizeLastFour(proposed)
+            if (sanitized != null) {
+                onValueChange(sanitized)
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.accounts_last_four)) },
+        supportingText = {
+            if (issue != null) {
+                Text(CaptureIssueText(issue))
+            }
+        },
+        isError = issue != null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        textStyle = LedgerType.amount.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
+        ),
+    )
+}
+
+private fun CurrencyCode.labelRes(): Int = when (this) {
+    CurrencyCode.MXN -> R.string.currency_mxn
+    CurrencyCode.USD -> R.string.currency_usd
+    CurrencyCode.JPY -> R.string.currency_jpy
+    CurrencyCode.CAD -> R.string.currency_cad
+}

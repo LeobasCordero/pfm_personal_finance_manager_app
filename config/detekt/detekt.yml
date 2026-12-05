@@ -1,0 +1,17 @@
+complexity:
+  LargeClass:
+    active: true
+    allowedLines: 500
+
+style:
+  MaxLineLength:
+    maxLineLength: 120
+  MagicNumber:
+    active: false
+  WildcardImport:
+    active: true
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
