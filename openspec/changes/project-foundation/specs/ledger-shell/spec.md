@@ -1,0 +1,39 @@
+# Spec Delta
+
+## Purpose
+
+La app abre como un libro de cuentas: el alta es la primera página, el índice lleva al resto y el tema se mantiene en un solo acento.
+
+## ADDED Requirements
+
+### Requirement: The app opens on the movement entry
+The system SHALL show the movement entry as the start destination. Reopening the app or recreating the activity SHALL return to that destination instead of restoring the last section.
+
+#### Scenario: Fresh launch
+- **WHEN** the person opens the app
+- **THEN** the visible screen is the movement entry
+
+#### Scenario: Return from another section after recreation
+- **WHEN** the activity is recreated after the person had opened another section
+- **THEN** the visible screen is the movement entry
+
+### Requirement: An index reaches the other sections
+The system SHALL offer an index to the dashboard, accounts, charts, report, strategies, goals and options. Sections that are not part of this change SHALL say that they are completed later.
+
+#### Scenario: Open options from the index
+- **WHEN** the person chooses options in the index
+- **THEN** the options screen is shown
+
+### Requirement: Three ledger themes share one accent
+The system SHALL offer paper, ink and carbon themes. Each theme SHALL use neutral surfaces and one accent. The choice applies for the session.
+
+#### Scenario: Switch to ink
+- **WHEN** the person selects the ink theme
+- **THEN** the surrounding screens use the ink palette
+
+### Requirement: The visible name is not translated
+The system SHALL show the name Personal Financial Manager in the launcher and in both Spanish and English resources.
+
+#### Scenario: English resources
+- **WHEN** the device language is English
+- **THEN** the application name remains Personal Financial Manager

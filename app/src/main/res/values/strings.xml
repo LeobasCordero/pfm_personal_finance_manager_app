@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Personal Financial Manager</string>
+    <string name="open_index">Índice</string>
+    <string name="index_title">Índice</string>
+    <string name="section_entry">Alta</string>
+    <string name="section_dashboard">Panel</string>
+    <string name="section_accounts">Cuentas</string>
+    <string name="section_charts">Gráficos</string>
+    <string name="section_reports">Resumen</string>
+    <string name="section_strategies">Estrategias</string>
+    <string name="section_goals">Metas</string>
+    <string name="section_options">Opciones</string>
+    <string name="section_pending">Esta sección se completa en un cambio posterior.</string>
+    <string name="entry_heading">Alta de movimiento</string>
+    <string name="entry_amount">Monto</string>
+    <string name="entry_concept">Concepto</string>
+    <string name="entry_currency">Moneda</string>
+    <string name="entry_check">Comprobar formato</string>
+    <string name="format_valid">El formato es válido.</string>
+    <string name="currency_mxn">MXN</string>
+    <string name="currency_usd">USD</string>
+    <string name="currency_jpy">JPY</string>
+    <string name="currency_cad">CAD</string>
+    <string name="accounts_heading">Identificación de la cuenta</string>
+    <string name="accounts_alias">Alias</string>
+    <string name="accounts_last_four">Últimos 4 dígitos</string>
+    <string name="options_heading">Opciones</string>
+    <string name="options_theme">Tema</string>
+    <string name="options_lead_days">Días de anticipación</string>
+    <string name="theme_paper">Papel</string>
+    <string name="theme_ink">Tinta</string>
+    <string name="theme_carbon">Copia</string>
+    <string name="error_negative">El monto no acepta valores negativos.</string>
+    <string name="error_not_positive">El monto tiene que ser mayor que cero.</string>
+    <string name="error_not_a_number">Escribe un monto.</string>
+    <string name="error_too_many_decimals">Esta moneda no acepta esos decimales.</string>
+    <string name="error_too_many_digits">El monto supera el máximo de dígitos.</string>
+    <string name="error_out_of_range">El valor está fuera del rango.</string>
+    <string name="error_not_integer">Escribe un entero dentro del rango.</string>
+    <string name="error_last_digits">Escribe exactamente 4 números.</string>
+    <string name="error_text_too_long">El texto supera el máximo.</string>
+</resources>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 108 108" role="img" aria-label="Personal Financial Manager">
+  <rect width="108" height="108" fill="#F7F6F3"/>
+  <path fill="#1C1B19" d="M52 36h4v36h-4z"/>
+  <path fill="#1C1B19" d="M28 46h52v3h-52z"/>
+  <path fill="#1C1B19" d="M30 49h16l-8 14z"/>
+  <path fill="#1C1B19" d="M62 49h16l-8 14z"/>
+  <path fill="#1C1B19" d="M36 78h36v2h-36z"/>
+  <path fill="#1F4E5F" d="M54 28l6 10h-12z"/>
+</svg>

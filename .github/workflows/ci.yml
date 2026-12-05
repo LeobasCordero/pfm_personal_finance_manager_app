@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Temurin
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17.0.21.1"
+
+      - name: Require the pinned JDK
+        run: |
+          set -euo pipefail
+          java -version 2>&1 | tee java-version.txt
+          grep -q "17.0.21.1" java-version.txt
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Validate OpenSpec
+        run: |
+          npm install -g @fission-ai/openspec@2.1.1
+          openspec validate --all --strict --no-interactive
+
+      - name: Lint OpenAPI
+        run: npx --yes @redocly/cli@1.34.5 lint openapi/pfm.openapi.yaml
+
+      - name: Detekt and unit tests
+        run: ./gradlew detekt :core:util:test --no-daemon
+
+      - name: Assemble debug with an ephemeral keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/pfm-debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=PFM Debug, OU=PFM, O=PFM, L=Local, ST=Local, C=MX"
+          ./gradlew :app:assembleDebug --no-daemon \
+            -PpfmDebugStore="$RUNNER_TEMP/pfm-debug.keystore" \
+            -PpfmDebugStorePassword=android \
+            -PpfmDebugKeyAlias=androiddebugkey \
+            -PpfmDebugKeyPassword=android
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+
+      - name: Delete outputs and the ephemeral keystore
+        if: always()
+        run: |
+          rm -rf app/build/outputs
+          rm -f "$RUNNER_TEMP/pfm-debug.keystore"
+
+      - name: Fail if a package artifact remains
+        if: always()
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find . -type f \( -name '*.apk' -o -name '*.aab' \))
+          if [ "${#packages[@]}" -gt 0 ]; then
+            printf '%s\n' "${packages[@]}"
+            echo "A package artifact is still in the workspace."
+            exit 1
+          fi
