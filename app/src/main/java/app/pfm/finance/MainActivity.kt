@@ -93,6 +93,7 @@ private fun buildOptionsActions(viewModel: OptionsViewModel): OptionsActions = O
     onMonthlyIncomeChange = viewModel::onMonthlyIncomeChange,
     onUsdExchangeRateChange = viewModel::onUsdExchangeRateChange,
     onSavePreferences = viewModel::onSavePreferences,
+    onRefreshExchangeRates = viewModel::onRefreshExchangeRates,
     onToggleReminders = viewModel::onToggleReminders,
     onLeadDaysChange = viewModel::onLeadDaysChange,
     onReminderHourChange = viewModel::onReminderHourChange,

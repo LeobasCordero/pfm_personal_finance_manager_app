@@ -7,7 +7,7 @@ Registra movimientos financieros con actualización atómica de saldos y deudas,
 ## Requirements
 
 ### Requirement: Recording a movement validates limits and updates balances atomically
-The system SHALL reject a movement with a non-positive amount, an invalid currency scale, a concept longer than 120 characters, or an inactive account. Saving an expense or income SHALL update the source account balance or debt atomically with the movement record.
+The system SHALL reject a movement with a non-positive amount, an invalid currency scale, a concept longer than 120 characters, or an inactive account. Saving an expense or income SHALL update the source account balance or debt atomically with the movement record. Movements SHALL support explicit kinds (`STANDARD`, `SALE`, `BONUS`, `LOAN`) and SHALL exclude `LOAN` movements from operating income totals in reports, charts and savings analyses.
 
 #### Scenario: Expense on debit account
 - **WHEN** a positive expense is recorded on an active debit account
@@ -20,6 +20,10 @@ The system SHALL reject a movement with a non-positive amount, an invalid curren
 #### Scenario: Non-positive movement amount
 - **WHEN** a movement with amount zero is submitted
 - **THEN** the system rejects the movement and leaves account balances unchanged
+
+#### Scenario: Loan disbursement updates balance without inflating operating income
+- **WHEN** a loan movement (`kind = LOAN`) is recorded on an active debit account
+- **THEN** the debit current balance increases while operating income totals in reports and charts remain unchanged
 
 ### Requirement: Transfers update both accounts without double-counting expenses
 The system SHALL require distinct active source and target accounts for a transfer. Recording a transfer SHALL decrease the source account balance and increase the target balance or reduce the target debt in a single atomic operation, marked as a transfer rather than an operating expense.

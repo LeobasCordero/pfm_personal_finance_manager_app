@@ -1,10 +1,15 @@
 package app.pfm.finance.presentation
 
+import app.pfm.finance.domain.FakeExchangeRateRepository
 import app.pfm.finance.domain.FakePreferencesRepository
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
+import app.pfm.finance.domain.model.ExchangeRateFetchResult
+import app.pfm.finance.domain.model.ExchangeRateSnapshot
+import app.pfm.finance.domain.model.OnlineErrorReason
+import app.pfm.finance.domain.usecase.RefreshExchangeRatesUseCase
 import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.options.OptionsViewModel
 import app.pfm.finance.presentation.options.TUTORIAL_STEP_COUNT
@@ -19,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import org.testng.annotations.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,7 +40,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
             updateLockOnResume(true)
         }
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         val state = viewModel.state.value
@@ -55,7 +61,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun persistsThemeChangeWithoutOverwritingDraftFields() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("18500")
@@ -71,7 +77,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun savesValidMonthlyIncomeAndExchangeRate() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("32000.50")
@@ -91,7 +97,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun rejectsZeroExchangeRateAndKeepsPreviousRate() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("25000")
@@ -109,7 +115,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun savesValidReminderSettingsAndSyncsScheduler() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onToggleReminders(true)
@@ -135,7 +141,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun disablingRemindersCancelsSchedulerImmediately() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onToggleReminders(false)
@@ -159,7 +165,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun rejectsOutOfRangeLeadDaysOrHourWithoutSyncingScheduler() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onLeadDaysChange("31")
@@ -190,7 +196,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun savesBackupScheduleAndTogglesLockOnResume() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
         viewModel.onToggleBackupSchedule(true)
@@ -215,7 +221,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun navigatesTutorialStepsWithinBounds() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        val viewModel = createViewModel(repository, scheduler)
 
         viewModel.onOpenTutorial()
         assertTrue(viewModel.state.value.showTutorial)
@@ -235,6 +241,76 @@ class OptionsViewModelTest : MainDispatcherRule() {
         viewModel.onCloseTutorial()
         assertFalse(viewModel.state.value.showTutorial)
     }
+
+    @Test
+    fun refreshesExchangeRatesAndUpdatesUiState() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val exchangeRateRepository = FakeExchangeRateRepository(
+            nextResult = ExchangeRateFetchResult.Success(
+                ExchangeRateSnapshot(
+                    base = "MXN",
+                    date = LocalDate(2026, 4, 10),
+                    usdPerMxn = BigDecimal("0.0525"),
+                    jpyPerMxn = BigDecimal("7.6500"),
+                    cadPerMxn = BigDecimal("0.0720"),
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repository, FakeReminderScheduler(), exchangeRateRepository)
+        advanceUntilIdle()
+
+        viewModel.onRefreshExchangeRates()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.isRefreshingRates)
+        assertTrue(state.exchangeRateRefreshSuccess)
+        assertNull(state.exchangeRateRefreshError)
+        assertEquals("19.0476", state.usdExchangeRate)
+        assertEquals("2026-04-10", state.exchangeRateDate)
+        assertEquals("0.0525", state.usdPerMxnDisplay)
+        assertEquals("7.65", state.jpyPerMxnDisplay)
+        assertEquals("0.072", state.cadPerMxnDisplay)
+        val stored = repository.observePreferences().first()
+        assertEquals(BigDecimal("19.0476"), stored.usdToMxnRate)
+        assertEquals(LocalDate(2026, 4, 10), stored.exchangeRateDate)
+    }
+
+    @Test
+    fun failedExchangeRateRefreshPreservesPreviousRateAndReportsError() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository().apply {
+            updateUsdExchangeRate(BigDecimal("19.50"), kotlinx.datetime.Instant.fromEpochSeconds(1))
+        }
+        val exchangeRateRepository = FakeExchangeRateRepository(
+            nextResult = ExchangeRateFetchResult.Failure(OnlineErrorReason.NETWORK),
+        )
+        val viewModel = createViewModel(repository, FakeReminderScheduler(), exchangeRateRepository)
+        advanceUntilIdle()
+
+        viewModel.onRefreshExchangeRates()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.isRefreshingRates)
+        assertFalse(state.exchangeRateRefreshSuccess)
+        assertEquals(OnlineErrorReason.NETWORK, state.exchangeRateRefreshError)
+        assertEquals("19.50", state.usdExchangeRate)
+        assertEquals(BigDecimal("19.50"), repository.observePreferences().first().usdToMxnRate)
+    }
+
+    private fun createViewModel(
+        repository: FakePreferencesRepository,
+        scheduler: FakeReminderScheduler,
+        exchangeRateRepository: FakeExchangeRateRepository = FakeExchangeRateRepository(),
+    ): OptionsViewModel = OptionsViewModel(
+        preferencesRepository = repository,
+        updatePreferencesUseCase = UpdatePreferencesUseCase(repository),
+        refreshExchangeRatesUseCase = RefreshExchangeRatesUseCase(
+            exchangeRateRepository = exchangeRateRepository,
+            preferencesRepository = repository,
+        ),
+        reminderScheduler = scheduler,
+    )
 }
 
 private data class SyncCall(

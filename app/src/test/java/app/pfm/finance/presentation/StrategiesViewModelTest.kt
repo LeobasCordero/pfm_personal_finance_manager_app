@@ -3,17 +3,25 @@ package app.pfm.finance.presentation
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.FakeAccountRepository
 import app.pfm.finance.domain.FakeCategoryRepository
+import app.pfm.finance.domain.FakeEducationalReaderRepository
 import app.pfm.finance.domain.FakePreferencesRepository
 import app.pfm.finance.domain.FakeTransactionRepository
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
+import app.pfm.finance.domain.model.ClosedEducationalCatalog
 import app.pfm.finance.domain.model.DebtStrategy
+import app.pfm.finance.domain.model.EducationalArticle
+import app.pfm.finance.domain.model.EducationalReadResult
+import app.pfm.finance.domain.model.OnlineErrorReason
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.usecase.GenerateSavingsSuggestionsUseCase
 import app.pfm.finance.domain.usecase.GetDebtPaymentRecommendationsUseCase
+import app.pfm.finance.domain.usecase.GetEducationalSourcesUseCase
+import app.pfm.finance.domain.usecase.ReadEducationalSourceUseCase
+import app.pfm.finance.presentation.recommendations.EducationalReaderUiState
 import app.pfm.finance.presentation.recommendations.StrategiesViewModel
 import java.math.BigDecimal
 import kotlin.test.assertEquals
@@ -24,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.testng.annotations.Test
@@ -100,6 +109,85 @@ class StrategiesViewModelTest : MainDispatcherRule() {
         assertEquals(BigDecimal("0.00"), summary.totalMinimumPaymentsMxn)
         assertEquals(BigDecimal("0.00"), summary.viableSavingsMxn)
         assertTrue(summary.topExpenseCategories.isEmpty())
+    }
+
+    @Test
+    fun emitsClosedCatalogEducationalSourcesOnInitialState() = runTest(dispatcher) {
+        val env = TestEnv()
+        val viewModel = env.createViewModel()
+
+        assertEquals(ClosedEducationalCatalog.sources, viewModel.state.value.educationalSources)
+        assertEquals(EducationalReaderUiState.Closed, viewModel.state.value.readerState)
+
+        val loadedState = viewModel.state.first { !it.isLoading }
+        assertEquals(ClosedEducationalCatalog.sources, loadedState.educationalSources)
+        assertEquals(4, loadedState.educationalSources.size)
+        assertEquals(EducationalReaderUiState.Closed, loadedState.readerState)
+    }
+
+    @Test
+    fun openEducationalSourceSuccessTransitionsToContent() = runTest(dispatcher) {
+        val source = ClosedEducationalCatalog.sources.first()
+        val expectedArticle = EducationalArticle(
+            sourceId = source.id,
+            url = source.url,
+            publisher = source.publisher,
+            title = "Presupuesto personal",
+            excerpt = "Texto educativo de ejemplo.",
+            fetchedAt = Instant.fromEpochMilliseconds(1_776_211_200_000L),
+        )
+        val env = TestEnv().apply {
+            educationalReaderRepository.nextResult = EducationalReadResult.Success(expectedArticle)
+        }
+        val viewModel = env.createViewModel()
+
+        viewModel.onOpenEducationalSource(source)
+        val state = viewModel.state.first { it.readerState is EducationalReaderUiState.Content }
+
+        assertEquals(
+            EducationalReaderUiState.Content(source = source, article = expectedArticle),
+            state.readerState,
+        )
+        assertEquals(1, env.educationalReaderRepository.readCount)
+    }
+
+    @Test
+    fun openEducationalSourceFailureRetriesAndClosesReader() = runTest(dispatcher) {
+        val source = ClosedEducationalCatalog.sources.last()
+        val expectedArticle = EducationalArticle(
+            sourceId = source.id,
+            url = source.url,
+            publisher = source.publisher,
+            title = "Debt management",
+            excerpt = "Readable educational excerpt.",
+            fetchedAt = Instant.fromEpochMilliseconds(1_776_211_200_000L),
+        )
+        val env = TestEnv().apply {
+            educationalReaderRepository.nextResult =
+                EducationalReadResult.Failure(OnlineErrorReason.NETWORK)
+        }
+        val viewModel = env.createViewModel()
+
+        viewModel.onOpenEducationalSource(source)
+        val errorState = viewModel.state.first { it.readerState is EducationalReaderUiState.Error }
+        assertEquals(
+            EducationalReaderUiState.Error(source = source, reason = OnlineErrorReason.NETWORK),
+            errorState.readerState,
+        )
+        assertEquals(1, env.educationalReaderRepository.readCount)
+
+        env.educationalReaderRepository.nextResult = EducationalReadResult.Success(expectedArticle)
+        viewModel.onRetryEducationalSource()
+        val retriedState = viewModel.state.first { it.readerState is EducationalReaderUiState.Content }
+        assertEquals(
+            EducationalReaderUiState.Content(source = source, article = expectedArticle),
+            retriedState.readerState,
+        )
+        assertEquals(2, env.educationalReaderRepository.readCount)
+
+        viewModel.onCloseEducationalReader()
+        val closedState = viewModel.state.first { it.readerState is EducationalReaderUiState.Closed }
+        assertEquals(EducationalReaderUiState.Closed, closedState.readerState)
     }
 
     private suspend fun seedDebtAccounts(repository: FakeAccountRepository) {
@@ -232,6 +320,7 @@ class StrategiesViewModelTest : MainDispatcherRule() {
         val categoryRepository = FakeCategoryRepository()
         val transactionRepository = FakeTransactionRepository(accountRepository)
         val preferencesRepository = FakePreferencesRepository()
+        val educationalReaderRepository = FakeEducationalReaderRepository()
 
         fun createViewModel(): StrategiesViewModel = StrategiesViewModel(
             getDebtPaymentRecommendationsUseCase = GetDebtPaymentRecommendationsUseCase(
@@ -243,6 +332,10 @@ class StrategiesViewModelTest : MainDispatcherRule() {
                 categoryRepository = categoryRepository,
                 transactionRepository = transactionRepository,
                 preferencesRepository = preferencesRepository,
+            ),
+            getEducationalSourcesUseCase = GetEducationalSourcesUseCase(),
+            readEducationalSourceUseCase = ReadEducationalSourceUseCase(
+                educationalReaderRepository = educationalReaderRepository,
             ),
         )
     }

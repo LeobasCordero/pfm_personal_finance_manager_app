@@ -2,11 +2,16 @@ package app.pfm.finance.domain.model
 
 import java.math.BigDecimal
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 
 data class AppPreferences(
     val themeMode: AppThemeMode = AppThemeMode.PAPER,
     val monthlyIncome: BigDecimal = BigDecimal.ZERO,
     val usdToMxnRate: BigDecimal = DEFAULT_USD_TO_MXN_RATE,
+    val usdPerMxn: BigDecimal? = null,
+    val jpyPerMxn: BigDecimal? = null,
+    val cadPerMxn: BigDecimal? = null,
+    val exchangeRateDate: LocalDate? = null,
     val lastExchangeRateUpdate: Instant? = null,
     val lastReconciledMonth: YearMonthKey? = null,
     val remindersEnabled: Boolean = true,

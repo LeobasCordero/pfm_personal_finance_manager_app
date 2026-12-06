@@ -50,9 +50,14 @@ When the app opens, the screen is the movement entry. The index reaches the dash
 From **Options**, you configure the app's local preferences:
 
 - **Local reminders**: scheduled with WorkManager and delivered through the device's `NotificationManager`, with no external push services. You can configure advance days for upcoming payments, the daily reminder time, alerts for goals without a deposit in the current period, and the monthly reconciliation reminder.
+- **Exchange rates**: fetches `USD`, `JPY`, and `CAD` rates against `MXN` from Frankfurter daily via WorkManager or on demand from Options. When offline, the last saved snapshot on the device is preserved.
 - **Backup schedule**: configurable local time, prepared for scheduling backups to `/backup-mpf/`.
 - **Lock on return**: requires the device credential when returning to the app from the background.
 - **About and tutorial**: Personal Financial Manager information, open-source licenses for its dependencies, and a step-by-step tutorial inside Options.
+
+## Strategies
+
+The **Strategies** section includes built-in financial strategies and an online reader backed by a closed allowlist of educational sources for in-app reading, clearly marked as educational material.
 
 ## MCP
 

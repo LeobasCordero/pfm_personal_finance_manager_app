@@ -1,6 +1,5 @@
 package app.pfm.finance.presentation.options
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pfm.finance.core.util.CaptureIssue
@@ -8,11 +7,12 @@ import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AppPreferences
-import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.DomainResult
+import app.pfm.finance.domain.model.ExchangeRateFetchResult
 import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.usecase.RefreshExchangeRatesUseCase
 import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.theme.ThemeMode
 import app.pfm.finance.worker.ReminderScheduler
@@ -26,58 +26,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
-const val TUTORIAL_STEP_COUNT: Int = 4
-
-@Immutable
-data class OptionsUiState(
-    val theme: ThemeMode = ThemeMode.Paper,
-    val monthlyIncome: String = "",
-    val usdExchangeRate: String = "",
-    val preferencesSaved: Boolean = false,
-    val preferencesError: DomainError? = null,
-    val remindersEnabled: Boolean = true,
-    val leadDays: String = AppPreferences.DEFAULT_REMINDER_LEAD_DAYS.toString(),
-    val reminderHour: String = AppPreferences.DEFAULT_REMINDER_HOUR.toString(),
-    val reminderMinute: String = formatTwoDigits(AppPreferences.DEFAULT_REMINDER_MINUTE),
-    val reminderSaved: Boolean = false,
-    val reminderError: DomainError? = null,
-    val backupScheduleEnabled: Boolean = false,
-    val backupHour: String = AppPreferences.DEFAULT_BACKUP_HOUR.toString(),
-    val backupMinute: String = formatTwoDigits(AppPreferences.DEFAULT_BACKUP_MINUTE),
-    val backupSaved: Boolean = false,
-    val backupError: DomainError? = null,
-    val lockOnResumeEnabled: Boolean = false,
-    val showTutorial: Boolean = false,
-    val tutorialStep: Int = 0,
-)
-
-@Immutable
-data class OptionsActions(
-    val onThemeChange: (ThemeMode) -> Unit,
-    val onMonthlyIncomeChange: (String) -> Unit,
-    val onUsdExchangeRateChange: (String) -> Unit,
-    val onSavePreferences: () -> Unit,
-    val onToggleReminders: (Boolean) -> Unit,
-    val onLeadDaysChange: (String) -> Unit,
-    val onReminderHourChange: (String) -> Unit,
-    val onReminderMinuteChange: (String) -> Unit,
-    val onSaveReminderSettings: () -> Unit,
-    val onToggleBackupSchedule: (Boolean) -> Unit,
-    val onBackupHourChange: (String) -> Unit,
-    val onBackupMinuteChange: (String) -> Unit,
-    val onSaveBackupSchedule: () -> Unit,
-    val onToggleLockOnResume: (Boolean) -> Unit,
-    val onOpenTutorial: () -> Unit,
-    val onCloseTutorial: () -> Unit,
-    val onNextTutorialStep: () -> Unit,
-    val onPreviousTutorialStep: () -> Unit,
-)
-
 @Suppress("TooManyFunctions")
 @HiltViewModel
 class OptionsViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val updatePreferencesUseCase: UpdatePreferencesUseCase,
+    private val refreshExchangeRatesUseCase: RefreshExchangeRatesUseCase,
     private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(OptionsUiState())
@@ -100,12 +54,20 @@ class OptionsViewModel @Inject constructor(
         prefs: AppPreferences,
     ): OptionsUiState {
         val syncedTheme = prefs.themeMode.toUi()
+        val exchangeRateDate = prefs.exchangeRateDate?.toString()
+        val usdPerMxnDisplay = formatRateDisplay(prefs.usdPerMxn)
+        val jpyPerMxnDisplay = formatRateDisplay(prefs.jpyPerMxn)
+        val cadPerMxnDisplay = formatRateDisplay(prefs.cadPerMxn)
         return if (!hydrated) {
             hydrated = true
             current.copy(
                 theme = syncedTheme,
                 monthlyIncome = prefs.monthlyIncome.toPlainString(),
                 usdExchangeRate = prefs.usdToMxnRate.toPlainString(),
+                exchangeRateDate = exchangeRateDate,
+                usdPerMxnDisplay = usdPerMxnDisplay,
+                jpyPerMxnDisplay = jpyPerMxnDisplay,
+                cadPerMxnDisplay = cadPerMxnDisplay,
                 remindersEnabled = prefs.remindersEnabled,
                 leadDays = prefs.paymentReminderLeadDays.toString(),
                 reminderHour = prefs.reminderHour.toString(),
@@ -118,6 +80,10 @@ class OptionsViewModel @Inject constructor(
         } else {
             current.copy(
                 theme = syncedTheme,
+                exchangeRateDate = exchangeRateDate,
+                usdPerMxnDisplay = usdPerMxnDisplay,
+                jpyPerMxnDisplay = jpyPerMxnDisplay,
+                cadPerMxnDisplay = cadPerMxnDisplay,
                 lockOnResumeEnabled = prefs.lockOnResumeEnabled,
             )
         }
@@ -150,7 +116,50 @@ class OptionsViewModel @Inject constructor(
                 usdExchangeRate = sanitized,
                 preferencesSaved = false,
                 preferencesError = null,
+                exchangeRateRefreshSuccess = false,
+                exchangeRateRefreshError = null,
             )
+        }
+    }
+
+    fun onRefreshExchangeRates() {
+        if (_state.value.isRefreshingRates) {
+            return
+        }
+        _state.update {
+            it.copy(
+                isRefreshingRates = true,
+                exchangeRateRefreshSuccess = false,
+                exchangeRateRefreshError = null,
+            )
+        }
+        viewModelScope.launch {
+            when (val result = refreshExchangeRatesUseCase()) {
+                is ExchangeRateFetchResult.Success -> {
+                    val snapshot = result.snapshot
+                    _state.update {
+                        it.copy(
+                            isRefreshingRates = false,
+                            usdExchangeRate = deriveUsdToMxnDisplay(snapshot.usdPerMxn),
+                            exchangeRateDate = snapshot.date.toString(),
+                            usdPerMxnDisplay = formatRateDisplay(snapshot.usdPerMxn),
+                            jpyPerMxnDisplay = formatRateDisplay(snapshot.jpyPerMxn),
+                            cadPerMxnDisplay = formatRateDisplay(snapshot.cadPerMxn),
+                            exchangeRateRefreshSuccess = true,
+                            exchangeRateRefreshError = null,
+                            preferencesSaved = false,
+                            preferencesError = null,
+                        )
+                    }
+                }
+                is ExchangeRateFetchResult.Failure -> _state.update {
+                    it.copy(
+                        isRefreshingRates = false,
+                        exchangeRateRefreshSuccess = false,
+                        exchangeRateRefreshError = result.reason,
+                    )
+                }
+            }
         }
     }
 
@@ -423,38 +432,4 @@ class OptionsViewModel @Inject constructor(
             )
         }
     }
-}
-
-internal fun sanitizeTimeDigits(proposed: String, maxDigits: Int): String? {
-    val valid = proposed.isEmpty() ||
-        (proposed.length <= maxDigits && proposed.all { it.isDigit() })
-    return if (valid) proposed else null
-}
-
-private fun formatTwoDigits(value: Int): String = value.toString().padStart(2, '0')
-
-private fun parseMonthlyIncome(raw: String): BigDecimal? =
-    if (raw.isBlank()) BigDecimal.ZERO else parseDecimalOrNull(raw)
-
-private fun parseDecimalOrNull(raw: String): BigDecimal? {
-    if (raw.isBlank() || raw.endsWith('.')) {
-        return null
-    }
-    return try {
-        BigDecimal(raw)
-    } catch (_: NumberFormatException) {
-        null
-    }
-}
-
-private fun AppThemeMode.toUi(): ThemeMode = when (this) {
-    AppThemeMode.PAPER -> ThemeMode.Paper
-    AppThemeMode.INK -> ThemeMode.Ink
-    AppThemeMode.CARBON -> ThemeMode.Carbon
-}
-
-private fun ThemeMode.toDomain(): AppThemeMode = when (this) {
-    ThemeMode.Paper -> AppThemeMode.PAPER
-    ThemeMode.Ink -> AppThemeMode.INK
-    ThemeMode.Carbon -> AppThemeMode.CARBON
 }

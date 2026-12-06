@@ -3,6 +3,7 @@ package app.pfm.finance.data.repository
 import app.pfm.finance.data.preferences.AppPreferencesDataStore
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
+import app.pfm.finance.domain.model.ExchangeRateSnapshot
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.PreferencesRepository
 import java.math.BigDecimal
@@ -26,6 +27,18 @@ class DataStorePreferencesRepository @Inject constructor(
 
     override suspend fun updateUsdExchangeRate(rate: BigDecimal, updatedAt: Instant) {
         preferencesDataStore.updateUsdExchangeRate(rate, updatedAt)
+    }
+
+    override suspend fun updateExchangeRateSnapshot(
+        snapshot: ExchangeRateSnapshot,
+        usdToMxnRate: BigDecimal,
+        updatedAt: Instant,
+    ) {
+        preferencesDataStore.updateExchangeRateSnapshot(
+            snapshot = snapshot,
+            usdToMxnRate = usdToMxnRate,
+            updatedAt = updatedAt,
+        )
     }
 
     override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {

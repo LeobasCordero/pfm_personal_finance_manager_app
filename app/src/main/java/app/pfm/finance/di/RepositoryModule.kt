@@ -1,5 +1,7 @@
 package app.pfm.finance.di
 
+import app.pfm.finance.data.remote.AllowlistedEducationalReaderClient
+import app.pfm.finance.data.remote.FrankfurterExchangeRateClient
 import app.pfm.finance.data.repository.DataStorePreferencesRepository
 import app.pfm.finance.data.repository.RoomAccountRepository
 import app.pfm.finance.data.repository.RoomCategoryRepository
@@ -8,6 +10,8 @@ import app.pfm.finance.data.repository.RoomTransactionRepository
 import app.pfm.finance.data.repository.RoomTransactionTemplateRepository
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.EducationalReaderRepository
+import app.pfm.finance.domain.repository.ExchangeRateRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
@@ -46,4 +50,14 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPreferencesRepository(impl: DataStorePreferencesRepository): PreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExchangeRateRepository(impl: FrankfurterExchangeRateClient): ExchangeRateRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEducationalReaderRepository(
+        impl: AllowlistedEducationalReaderClient,
+    ): EducationalReaderRepository
 }

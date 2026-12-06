@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pfm.finance.R
 import app.pfm.finance.domain.model.DebtRecommendationItem
 import app.pfm.finance.domain.model.DebtStrategy
+import app.pfm.finance.domain.model.EducationalSource
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 
@@ -36,6 +37,9 @@ fun StrategiesDestination(
     StrategiesScreen(
         state = state,
         onSelectStrategy = viewModel::onSelectStrategy,
+        onOpenEducationalSource = viewModel::onOpenEducationalSource,
+        onRetryEducationalSource = viewModel::onRetryEducationalSource,
+        onCloseEducationalReader = viewModel::onCloseEducationalReader,
         modifier = modifier,
     )
 }
@@ -44,6 +48,9 @@ fun StrategiesDestination(
 fun StrategiesScreen(
     state: StrategiesUiState,
     onSelectStrategy: (DebtStrategy) -> Unit,
+    onOpenEducationalSource: (EducationalSource) -> Unit,
+    onRetryEducationalSource: () -> Unit,
+    onCloseEducationalReader: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -75,7 +82,19 @@ fun StrategiesScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             SavingsSuggestionsSection(summary = savingsSummary)
         }
+        if (state.educationalSources.isNotEmpty()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            EducationalReaderSection(
+                sources = state.educationalSources,
+                onOpenSource = onOpenEducationalSource,
+            )
+        }
     }
+    EducationalReaderDialog(
+        readerState = state.readerState,
+        onRetry = onRetryEducationalSource,
+        onClose = onCloseEducationalReader,
+    )
 }
 
 @Composable

@@ -50,9 +50,14 @@ Al abrir la app, la pantalla es el alta de movimiento. El índice lleva al panel
 Desde **Opciones** se configuran las preferencias locales de la app:
 
 - **Recordatorios locales**: programados con WorkManager y entregados con `NotificationManager` del dispositivo, sin servicios push externos. Permite definir los días de anticipación para pagos próximos, la hora diaria de aviso, recordatorios de metas sin abono en el periodo y el aviso de conciliación mensual.
+- **Tipo de cambio**: consulta las tasas de `USD`, `JPY` y `CAD` frente a `MXN` desde Frankfurter de forma diaria mediante WorkManager o bajo demanda desde Opciones. Si no hay conexión, se conserva el último snapshot guardado en el dispositivo.
 - **Horario de respaldo**: hora local configurable, preparada para la programación del respaldo en `/backup-mpf/`.
 - **Bloqueo al volver**: requiere la credencial del dispositivo al regresar a la app desde segundo plano.
 - **About y tutorial**: información de Personal Financial Manager, licencias libres de sus dependencias y un tutorial paso a paso dentro de Opciones.
+
+## Estrategias
+
+La sección **Estrategias** incluye estrategias financieras locales y un lector en línea de fuentes educativas de lista cerrada para consulta dentro de la app, con aviso de que se trata de material educativo.
 
 ## MCP
 
