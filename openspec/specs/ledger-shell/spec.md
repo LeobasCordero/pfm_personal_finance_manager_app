@@ -18,7 +18,7 @@ The system SHALL show the movement entry as the start destination. Reopening the
 - **THEN** the visible screen is the movement entry
 
 ### Requirement: An index reaches the other sections
-The system SHALL offer an index to the dashboard, accounts, charts, report, strategies, goals and options. Sections that are not yet implemented (charts and goals) SHALL say that they are completed later, while entry, dashboard, accounts, report, strategies and options SHALL display their connected screens.
+The system SHALL offer an index to the dashboard, accounts, charts, report, strategies, goals and options. Sections that are not yet implemented (charts) SHALL say that they are completed later, while entry, dashboard, accounts, report, strategies, goals and options SHALL display their connected screens.
 
 #### Scenario: Open options from the index
 - **WHEN** the person chooses options in the index
@@ -35,6 +35,10 @@ The system SHALL offer an index to the dashboard, accounts, charts, report, stra
 #### Scenario: Open report from the index
 - **WHEN** the person chooses report in the index
 - **THEN** the monthly and annual financial report screen with export actions is shown
+
+#### Scenario: Open goals from the index
+- **WHEN** the person chooses goals in the index
+- **THEN** the savings goals screen with local plans, contribution history and period reminders is shown
 
 ### Requirement: Three ledger themes share one accent
 The system SHALL offer paper, ink and carbon themes. Each theme SHALL use neutral surfaces and one accent. The selected theme SHALL persist across app restarts in local preferences.

@@ -16,6 +16,7 @@ detekt = "2.0.0-alpha.6" # Apache-2.0
 room = "2.7.1" # Apache-2.0
 datastore = "1.1.7" # Apache-2.0
 kotlinxDatetime = "0.6.2" # Apache-2.0
+vico = "3.4.0" # Apache-2.0
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -44,6 +45,7 @@ serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serializ
 core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 testng = { group = "org.testng", name = "testng", version.ref = "testng" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "vico" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
