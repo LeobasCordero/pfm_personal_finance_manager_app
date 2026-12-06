@@ -249,6 +249,17 @@
     <string name="options_gemini_save">Save Gemini key</string>
     <string name="options_gemini_saved">Gemini key saved on this device.</string>
     <string name="options_gemini_clear">Remove Gemini key</string>
+    <string name="options_mcp_heading">Local MCP server (debug only)</string>
+    <string name="options_mcp_description">Listens only on 127.0.0.1 and stays off by default. Use it with an AI client installed on this same phone.</string>
+    <string name="options_mcp_toggle">Enable local MCP server</string>
+    <string name="options_mcp_start_error">Could not start the local server. Check if port 8765 is busy or unavailable.</string>
+    <string name="options_mcp_endpoint_label">Local endpoint</string>
+    <string name="options_mcp_token_label">Device token</string>
+    <string name="options_mcp_regenerate_token">Regenerate token</string>
+    <string name="options_mcp_snippet_label">JSON configuration for MCP client</string>
+    <string name="options_mcp_copy_config">Copy configuration</string>
+    <string name="options_mcp_clip_label">Local MCP configuration</string>
+    <string name="options_mcp_copied_feedback">Configuration copied</string>
     <string name="options_security_heading">Security</string>
     <string name="options_lock_toggle">Lock on resume</string>
     <string name="options_lock_description">Requires unlocking the app when returning from the background.</string>
