@@ -4,7 +4,7 @@ Aplicación Android nativa para registrar movimientos, cuentas y deudas. El nomb
 
 En esta etapa la app se instala en un teléfono o emulador de prueba desde Android Studio o con `adb`. No hay ficha de tienda, firma de publicación ni canal de release.
 
-![Marca](docs/images/mark.svg)
+![Marca](docs/images/mark.png)
 
 ## Requisitos
 
