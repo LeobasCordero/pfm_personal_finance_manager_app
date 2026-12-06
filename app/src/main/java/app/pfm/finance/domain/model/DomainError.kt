@@ -18,6 +18,8 @@ sealed interface DomainError {
     data object MissingTargetAccount : DomainError
     data object CategoryNotFound : DomainError
     data object CategoryInactive : DomainError
+    data object GoalNotFound : DomainError
+    data object GoalInactive : DomainError
     data object InvalidRate : DomainError
     data object InvalidMonth : DomainError
     data object InvalidDateRange : DomainError

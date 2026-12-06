@@ -35,6 +35,8 @@ private fun relationErrorResId(error: DomainError): Int? = when (error) {
     DomainError.MissingTargetAccount -> R.string.error_missing_target_account
     DomainError.CategoryNotFound -> R.string.error_category_not_found
     DomainError.CategoryInactive -> R.string.error_category_inactive
+    DomainError.GoalNotFound -> R.string.error_goal_not_found
+    DomainError.GoalInactive -> R.string.error_goal_inactive
     else -> null
 }
 

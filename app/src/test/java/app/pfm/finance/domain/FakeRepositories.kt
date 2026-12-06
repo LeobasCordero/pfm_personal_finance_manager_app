@@ -5,12 +5,15 @@ import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
+import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
@@ -148,5 +151,42 @@ internal class FakePreferencesRepository : PreferencesRepository {
 
     override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {
         state.value = state.value.copy(lastReconciledMonth = yearMonth)
+    }
+}
+
+internal class FakeSavingsGoalRepository : SavingsGoalRepository {
+    private val goals = MutableStateFlow<Map<Long, SavingsGoal>>(emptyMap())
+    private val contributions = MutableStateFlow<Map<Long, GoalContribution>>(emptyMap())
+    private var nextGoalId = 1L
+    private var nextContributionId = 1L
+
+    override fun observeActiveGoals(): Flow<List<SavingsGoal>> =
+        goals.map { map -> map.values.filter { it.isActive } }
+
+    override fun observeAllGoals(): Flow<List<SavingsGoal>> =
+        goals.map { map -> map.values.toList() }
+
+    override fun observeAllContributions(): Flow<List<GoalContribution>> =
+        contributions.map { map -> map.values.toList() }
+
+    override suspend fun getGoalById(id: Long): SavingsGoal? = goals.value[id]
+
+    override suspend fun upsertGoal(goal: SavingsGoal): Long {
+        val assignedId = if (goal.id == 0L) nextGoalId++ else goal.id
+        val saved = goal.copy(id = assignedId)
+        goals.value = goals.value + (assignedId to saved)
+        return assignedId
+    }
+
+    override suspend fun deactivateGoal(id: Long) {
+        val existing = goals.value[id] ?: return
+        goals.value = goals.value + (id to existing.copy(isActive = false))
+    }
+
+    override suspend fun recordContribution(contribution: GoalContribution): Long {
+        val assignedId = if (contribution.id == 0L) nextContributionId++ else contribution.id
+        val saved = contribution.copy(id = assignedId)
+        contributions.value = contributions.value + (assignedId to saved)
+        return assignedId
     }
 }
