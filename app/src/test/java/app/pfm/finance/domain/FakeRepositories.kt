@@ -3,8 +3,14 @@ package app.pfm.finance.domain
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
+import app.pfm.finance.domain.model.BackupSnapshot
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
+import app.pfm.finance.domain.model.DriveDeleteResult
+import app.pfm.finance.domain.model.DriveDownloadResult
+import app.pfm.finance.domain.model.DriveFileMetadata
+import app.pfm.finance.domain.model.DriveFilesResult
+import app.pfm.finance.domain.model.DriveUploadResult
 import app.pfm.finance.domain.model.EducationalReadResult
 import app.pfm.finance.domain.model.EducationalSource
 import app.pfm.finance.domain.model.ExchangeRateFetchResult
@@ -17,7 +23,10 @@ import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.AccountRepository
+import app.pfm.finance.domain.repository.BackupSnapshotRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.DriveBackupRepository
+import app.pfm.finance.domain.repository.DriveSessionRepository
 import app.pfm.finance.domain.repository.EducationalReaderRepository
 import app.pfm.finance.domain.repository.ExchangeRateRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
@@ -293,5 +302,87 @@ internal class FakeEducationalReaderRepository(
         readCount++
         lastRequestedSource = source
         return nextResult
+    }
+}
+
+internal class FakeDriveSessionRepository(
+    initialToken: String? = null,
+) : DriveSessionRepository {
+    private var token: String? = initialToken
+
+    override suspend fun getAccessToken(): String? = token
+
+    override suspend fun saveAccessToken(token: String) {
+        this.token = token
+    }
+
+    override suspend fun clearAccessToken() {
+        token = null
+    }
+
+    override suspend fun hasActiveSession(): Boolean = !token.isNullOrBlank()
+}
+
+internal class FakeBackupSnapshotRepository(
+    var exportedJson: String = "{\"schemaVersion\":1}",
+    var parsedSnapshot: BackupSnapshot? = null,
+) : BackupSnapshotRepository {
+    var exportCount: Int = 0
+        private set
+    val restoredSnapshots: MutableList<BackupSnapshot> = mutableListOf()
+
+    override suspend fun exportSnapshotJson(now: Instant): String {
+        exportCount++
+        return exportedJson
+    }
+
+    override suspend fun validateAndParseSnapshot(payload: String): BackupSnapshot? = parsedSnapshot
+
+    override suspend fun restoreSnapshot(snapshot: BackupSnapshot) {
+        restoredSnapshots += snapshot
+    }
+}
+
+internal class FakeDriveBackupRepository(
+    var listResult: DriveFilesResult = DriveFilesResult.Success(emptyList()),
+    var uploadResultProvider: (fileName: String, payload: String) -> DriveUploadResult = { fileName, _ ->
+        DriveUploadResult.Success(DriveFileMetadata(id = "uploaded-1", name = fileName))
+    },
+    var deleteResultProvider: (fileId: String) -> DriveDeleteResult = { DriveDeleteResult.Success },
+    var downloadResultProvider: (file: DriveFileMetadata) -> DriveDownloadResult = { file ->
+        DriveDownloadResult.Success(file = file, payload = "{}")
+    },
+) : DriveBackupRepository {
+    var listCount: Int = 0
+        private set
+    val uploadedFiles: MutableList<Pair<String, String>> = mutableListOf()
+    val deletedFileIds: MutableList<String> = mutableListOf()
+    val downloadedFiles: MutableList<DriveFileMetadata> = mutableListOf()
+
+    override suspend fun listBackupFiles(accessToken: String): DriveFilesResult {
+        listCount++
+        return listResult
+    }
+
+    override suspend fun uploadBackupFile(
+        accessToken: String,
+        fileName: String,
+        payload: String,
+    ): DriveUploadResult {
+        uploadedFiles += fileName to payload
+        return uploadResultProvider(fileName, payload)
+    }
+
+    override suspend fun deleteBackupFile(accessToken: String, fileId: String): DriveDeleteResult {
+        deletedFileIds += fileId
+        return deleteResultProvider(fileId)
+    }
+
+    override suspend fun downloadBackupFile(
+        accessToken: String,
+        file: DriveFileMetadata,
+    ): DriveDownloadResult {
+        downloadedFiles += file
+        return downloadResultProvider(file)
     }
 }

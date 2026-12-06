@@ -51,7 +51,7 @@ Desde **Opciones** se configuran las preferencias locales de la app:
 
 - **Recordatorios locales**: programados con WorkManager y entregados con `NotificationManager` del dispositivo, sin servicios push externos. Permite definir los días de anticipación para pagos próximos, la hora diaria de aviso, recordatorios de metas sin abono en el periodo y el aviso de conciliación mensual.
 - **Tipo de cambio**: consulta las tasas de `USD`, `JPY` y `CAD` frente a `MXN` desde Frankfurter de forma diaria mediante WorkManager o bajo demanda desde Opciones. Si no hay conexión, se conserva el último snapshot guardado en el dispositivo.
-- **Horario de respaldo**: hora local configurable, preparada para la programación del respaldo en `/backup-mpf/`.
+- **Respaldo y restauración en Google Drive**: guarda un único archivo `.pfmbackup` en `/backup-mpf/` reemplazando el anterior y permite restaurar los datos locales. Se ejecuta de forma manual o programada diariamente con WorkManager a la hora configurada. La sesión de Google Drive se guarda cifrada en el dispositivo mediante `AndroidKeyStore`, y el respaldo nunca incluye secretos ni la clave de Gemini.
 - **Bloqueo al volver**: requiere la credencial del dispositivo al regresar a la app desde segundo plano.
 - **About y tutorial**: información de Personal Financial Manager, licencias libres de sus dependencias y un tutorial paso a paso dentro de Opciones.
 

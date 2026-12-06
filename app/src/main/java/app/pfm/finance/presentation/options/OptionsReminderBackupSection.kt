@@ -46,6 +46,7 @@ fun OptionsReminderBackupSection(
     ) {
         LocalRemindersCard(state = state, actions = actions)
         BackupScheduleCard(state = state, actions = actions)
+        OptionsDriveBackupSection()
         LockOnResumeCard(
             enabled = state.lockOnResumeEnabled,
             onToggle = actions.onToggleLockOnResume,

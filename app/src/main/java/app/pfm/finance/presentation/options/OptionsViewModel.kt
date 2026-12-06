@@ -15,6 +15,7 @@ import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.usecase.RefreshExchangeRatesUseCase
 import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.theme.ThemeMode
+import app.pfm.finance.worker.DriveBackupScheduler
 import app.pfm.finance.worker.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.BigDecimal
@@ -33,6 +34,7 @@ class OptionsViewModel @Inject constructor(
     private val updatePreferencesUseCase: UpdatePreferencesUseCase,
     private val refreshExchangeRatesUseCase: RefreshExchangeRatesUseCase,
     private val reminderScheduler: ReminderScheduler,
+    private val driveBackupScheduler: DriveBackupScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(OptionsUiState())
     val state: StateFlow<OptionsUiState> = _state.asStateFlow()
@@ -335,11 +337,18 @@ class OptionsViewModel @Inject constructor(
                 ?.takeIf { it in AppPreferences.MIN_MINUTE..AppPreferences.MAX_MINUTE }
                 ?: lastPersistedPrefs.backupMinute
             viewModelScope.launch {
-                updatePreferencesUseCase.updateBackupSchedule(
+                val result = updatePreferencesUseCase.updateBackupSchedule(
                     enabled = false,
                     hour = hour,
                     minute = minute,
                 )
+                if (result is DomainResult.Success) {
+                    driveBackupScheduler.syncSchedule(
+                        enabled = false,
+                        hour = hour,
+                        minute = minute,
+                    )
+                }
             }
         }
     }
@@ -391,12 +400,19 @@ class OptionsViewModel @Inject constructor(
                 is DomainResult.Failure -> _state.update {
                     it.copy(backupSaved = false, backupError = result.error)
                 }
-                is DomainResult.Success -> _state.update {
-                    it.copy(
-                        backupMinute = formatTwoDigits(minute),
-                        backupSaved = true,
-                        backupError = null,
+                is DomainResult.Success -> {
+                    driveBackupScheduler.syncSchedule(
+                        enabled = current.backupScheduleEnabled,
+                        hour = hour,
+                        minute = minute,
                     )
+                    _state.update {
+                        it.copy(
+                            backupMinute = formatTwoDigits(minute),
+                            backupSaved = true,
+                            backupError = null,
+                        )
+                    }
                 }
             }
         }
