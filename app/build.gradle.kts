@@ -53,6 +53,15 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/INDEX.LIST",
+                "META-INF/io.netty.versions.properties",
+            )
+        }
+    }
+
     testOptions {
         unitTests.all {
             it.useTestNG()
@@ -91,6 +100,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.datetime)
     implementation(libs.okhttp)
+    debugImplementation(libs.ktor.server.core)
+    debugImplementation(libs.ktor.server.cio)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.testng)

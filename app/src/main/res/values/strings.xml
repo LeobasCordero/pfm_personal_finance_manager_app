@@ -249,6 +249,17 @@
     <string name="options_gemini_save">Guardar clave de Gemini</string>
     <string name="options_gemini_saved">Clave de Gemini guardada en este teléfono.</string>
     <string name="options_gemini_clear">Eliminar clave de Gemini</string>
+    <string name="options_mcp_heading">Servidor MCP local (solo debug)</string>
+    <string name="options_mcp_description">Escucha únicamente en 127.0.0.1 y permanece apagado por defecto. Úsalo con un cliente de IA instalado en este mismo teléfono.</string>
+    <string name="options_mcp_toggle">Activar servidor MCP local</string>
+    <string name="options_mcp_start_error">No se pudo iniciar el servidor local. Verifica si el puerto 8765 está ocupado o no disponible.</string>
+    <string name="options_mcp_endpoint_label">Endpoint local</string>
+    <string name="options_mcp_token_label">Token del dispositivo</string>
+    <string name="options_mcp_regenerate_token">Regenerar token</string>
+    <string name="options_mcp_snippet_label">Configuración JSON para cliente MCP</string>
+    <string name="options_mcp_copy_config">Copiar configuración</string>
+    <string name="options_mcp_clip_label">Configuración MCP local</string>
+    <string name="options_mcp_copied_feedback">Configuración copiada</string>
     <string name="options_security_heading">Seguridad</string>
     <string name="options_lock_toggle">Bloquear al volver</string>
     <string name="options_lock_description">Solicita desbloquear la aplicación cuando regresas desde segundo plano.</string>

@@ -62,6 +62,6 @@ The **Strategies** section includes built-in financial strategies and an online 
 
 ## MCP
 
-The phone MCP server arrives in a later change. When it exists, it will listen only on `127.0.0.1`, only in debug builds, and it will stay off until the person turns it on from that same phone. The screen will show the port, a token generated on the device, and a block to paste into the AI client installed on that phone. The tools will be `add_transaction`, `get_account_balances`, `get_debt_recommendations`, and `list_categories`. The token is not written in this file or in the repository.
+The local MCP server is available only in `debug` builds from **Options**. It listens exclusively on `http://127.0.0.1:8765/mcp` and stays off by default until the user turns it on from that same phone. When enabled, it generates an ephemeral in-memory Bearer token —never written to this file, the repository, or backups— and provides a ready-to-copy JSON block for the local AI client installed on that phone. It exposes the `add_transaction`, `get_account_balances`, `get_debt_recommendations`, and `list_categories` tools.
 
 The Spanish guide is in [README.md](README.md).

@@ -62,6 +62,6 @@ La sección **Estrategias** incluye estrategias financieras locales y un lector 
 
 ## MCP
 
-El servidor MCP del teléfono llega en un cambio posterior. Cuando exista, escuchará solo en `127.0.0.1`, solo en compilaciones de depuración, y permanecerá apagado hasta que la persona lo encienda en el mismo teléfono. La pantalla mostrará el puerto, un token generado en el dispositivo y un bloque para pegar en el cliente de IA instalado en ese teléfono. Las herramientas serán `add_transaction`, `get_account_balances`, `get_debt_recommendations` y `list_categories`. El token no se escribe en este archivo ni en el repositorio.
+El servidor MCP local está disponible únicamente en compilaciones `debug` desde **Opciones**. Escucha solo en `http://127.0.0.1:8765/mcp` y permanece apagado por defecto hasta que la persona lo encienda en el mismo teléfono. Al activarlo, genera en memoria un token Bearer efímero —que nunca se escribe en este archivo, en el repositorio ni en los respaldos— y ofrece un bloque JSON listo para copiar en el cliente de IA local instalado en ese teléfono. Expone las herramientas `add_transaction`, `get_account_balances`, `get_debt_recommendations` y `list_categories`.
 
 La guía en inglés está en [README.en.md](README.en.md).
