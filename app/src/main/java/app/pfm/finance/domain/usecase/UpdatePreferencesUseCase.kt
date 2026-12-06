@@ -1,6 +1,7 @@
 package app.pfm.finance.domain.usecase
 
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
@@ -44,4 +45,54 @@ class UpdatePreferencesUseCase @Inject constructor(
         preferencesRepository.updateLastReconciledMonth(yearMonth)
         return DomainResult.Success(Unit)
     }
+
+    suspend fun updateReminderSettings(
+        enabled: Boolean,
+        leadDays: Int,
+        hour: Int,
+        minute: Int,
+    ): DomainResult<Unit> {
+        val leadRange = AppPreferences.MIN_LEAD_DAYS..AppPreferences.MAX_LEAD_DAYS
+        return when {
+            leadDays !in leadRange ->
+                DomainResult.Failure(DomainError.InvalidDayOfMonth(DomainField.REMINDER_LEAD_DAYS))
+
+            !isValidTime(hour, minute) ->
+                DomainResult.Failure(DomainError.InvalidDayOfMonth(DomainField.REMINDER_TIME))
+
+            else -> {
+                preferencesRepository.updateReminderSettings(
+                    enabled = enabled,
+                    leadDays = leadDays,
+                    hour = hour,
+                    minute = minute,
+                )
+                DomainResult.Success(Unit)
+            }
+        }
+    }
+
+    suspend fun updateBackupSchedule(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+    ): DomainResult<Unit> = if (!isValidTime(hour, minute)) {
+        DomainResult.Failure(DomainError.InvalidDayOfMonth(DomainField.BACKUP_TIME))
+    } else {
+        preferencesRepository.updateBackupSchedule(
+            enabled = enabled,
+            hour = hour,
+            minute = minute,
+        )
+        DomainResult.Success(Unit)
+    }
+
+    suspend fun updateLockOnResume(enabled: Boolean): DomainResult<Unit> {
+        preferencesRepository.updateLockOnResume(enabled)
+        return DomainResult.Success(Unit)
+    }
+
+    private fun isValidTime(hour: Int, minute: Int): Boolean =
+        hour in AppPreferences.MIN_HOUR..AppPreferences.MAX_HOUR &&
+            minute in AppPreferences.MIN_MINUTE..AppPreferences.MAX_MINUTE
 }

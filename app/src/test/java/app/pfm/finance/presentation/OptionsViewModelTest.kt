@@ -1,11 +1,15 @@
 package app.pfm.finance.presentation
 
 import app.pfm.finance.domain.FakePreferencesRepository
+import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.DomainError
+import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.options.OptionsViewModel
+import app.pfm.finance.presentation.options.TUTORIAL_STEP_COUNT
 import app.pfm.finance.presentation.theme.ThemeMode
+import app.pfm.finance.worker.ReminderScheduler
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,9 +24,38 @@ import org.testng.annotations.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class OptionsViewModelTest : MainDispatcherRule() {
     @Test
+    fun hydratesPersistedPreferencesOnInit() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository().apply {
+            updateThemeMode(AppThemeMode.CARBON)
+            updateMonthlyIncome(BigDecimal("42000"))
+            updateUsdExchangeRate(BigDecimal("19.50"), kotlinx.datetime.Instant.fromEpochSeconds(1))
+            updateReminderSettings(enabled = false, leadDays = 5, hour = 8, minute = 5)
+            updateBackupSchedule(enabled = true, hour = 23, minute = 15)
+            updateLockOnResume(true)
+        }
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(ThemeMode.Carbon, state.theme)
+        assertEquals("42000", state.monthlyIncome)
+        assertEquals("19.50", state.usdExchangeRate)
+        assertFalse(state.remindersEnabled)
+        assertEquals("5", state.leadDays)
+        assertEquals("8", state.reminderHour)
+        assertEquals("05", state.reminderMinute)
+        assertTrue(state.backupScheduleEnabled)
+        assertEquals("23", state.backupHour)
+        assertEquals("15", state.backupMinute)
+        assertTrue(state.lockOnResumeEnabled)
+    }
+
+    @Test
     fun persistsThemeChangeWithoutOverwritingDraftFields() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository))
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("18500")
@@ -37,7 +70,8 @@ class OptionsViewModelTest : MainDispatcherRule() {
     @Test
     fun savesValidMonthlyIncomeAndExchangeRate() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository))
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("32000.50")
@@ -56,7 +90,8 @@ class OptionsViewModelTest : MainDispatcherRule() {
     @Test
     fun rejectsZeroExchangeRateAndKeepsPreviousRate() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository))
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
         advanceUntilIdle()
 
         viewModel.onMonthlyIncomeChange("25000")
@@ -71,14 +106,147 @@ class OptionsViewModelTest : MainDispatcherRule() {
     }
 
     @Test
-    fun validatesLeadDaysWithinAllowedRange() = runTest(dispatcher) {
+    fun savesValidReminderSettingsAndSyncsScheduler() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
-        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository))
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        advanceUntilIdle()
 
-        viewModel.onLeadDaysChange("5")
-        viewModel.onCheckLeadDays()
+        viewModel.onToggleReminders(true)
+        viewModel.onLeadDaysChange("7")
+        viewModel.onReminderHourChange("10")
+        viewModel.onReminderMinuteChange("5")
+        viewModel.onSaveReminderSettings()
+        advanceUntilIdle()
 
-        assertTrue(viewModel.state.value.leadDaysAccepted)
-        assertNull(viewModel.state.value.leadDaysIssue)
+        val state = viewModel.state.value
+        assertTrue(state.reminderSaved)
+        assertNull(state.reminderError)
+        assertEquals("05", state.reminderMinute)
+        assertEquals(listOf(SyncCall(true, 10, 5)), scheduler.calls)
+        val stored = repository.observePreferences().first()
+        assertTrue(stored.remindersEnabled)
+        assertEquals(7, stored.paymentReminderLeadDays)
+        assertEquals(10, stored.reminderHour)
+        assertEquals(5, stored.reminderMinute)
+    }
+
+    @Test
+    fun disablingRemindersCancelsSchedulerImmediately() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        advanceUntilIdle()
+
+        viewModel.onToggleReminders(false)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.remindersEnabled)
+        assertFalse(repository.observePreferences().first().remindersEnabled)
+        assertEquals(
+            listOf(
+                SyncCall(
+                    enabled = false,
+                    hour = AppPreferences.DEFAULT_REMINDER_HOUR,
+                    minute = AppPreferences.DEFAULT_REMINDER_MINUTE,
+                ),
+            ),
+            scheduler.calls,
+        )
+    }
+
+    @Test
+    fun rejectsOutOfRangeLeadDaysOrHourWithoutSyncingScheduler() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        advanceUntilIdle()
+
+        viewModel.onLeadDaysChange("31")
+        viewModel.onSaveReminderSettings()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.reminderSaved)
+        assertEquals(
+            DomainError.InvalidDayOfMonth(DomainField.REMINDER_LEAD_DAYS),
+            viewModel.state.value.reminderError,
+        )
+        assertTrue(scheduler.calls.isEmpty())
+
+        viewModel.onLeadDaysChange("3")
+        viewModel.onReminderHourChange("24")
+        viewModel.onSaveReminderSettings()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.reminderSaved)
+        assertEquals(
+            DomainError.InvalidDayOfMonth(DomainField.REMINDER_TIME),
+            viewModel.state.value.reminderError,
+        )
+        assertTrue(scheduler.calls.isEmpty())
+    }
+
+    @Test
+    fun savesBackupScheduleAndTogglesLockOnResume() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+        advanceUntilIdle()
+
+        viewModel.onToggleBackupSchedule(true)
+        viewModel.onBackupHourChange("21")
+        viewModel.onBackupMinuteChange("30")
+        viewModel.onSaveBackupSchedule()
+        viewModel.onToggleLockOnResume(true)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertTrue(state.backupSaved)
+        assertNull(state.backupError)
+        assertTrue(state.lockOnResumeEnabled)
+        val stored = repository.observePreferences().first()
+        assertTrue(stored.backupScheduleEnabled)
+        assertEquals(21, stored.backupHour)
+        assertEquals(30, stored.backupMinute)
+        assertTrue(stored.lockOnResumeEnabled)
+    }
+
+    @Test
+    fun navigatesTutorialStepsWithinBounds() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val scheduler = FakeReminderScheduler()
+        val viewModel = OptionsViewModel(repository, UpdatePreferencesUseCase(repository), scheduler)
+
+        viewModel.onOpenTutorial()
+        assertTrue(viewModel.state.value.showTutorial)
+        assertEquals(0, viewModel.state.value.tutorialStep)
+
+        viewModel.onPreviousTutorialStep()
+        assertEquals(0, viewModel.state.value.tutorialStep)
+
+        repeat(TUTORIAL_STEP_COUNT + 2) {
+            viewModel.onNextTutorialStep()
+        }
+        assertEquals(TUTORIAL_STEP_COUNT - 1, viewModel.state.value.tutorialStep)
+
+        viewModel.onPreviousTutorialStep()
+        assertEquals(TUTORIAL_STEP_COUNT - 2, viewModel.state.value.tutorialStep)
+
+        viewModel.onCloseTutorial()
+        assertFalse(viewModel.state.value.showTutorial)
+    }
+}
+
+private data class SyncCall(
+    val enabled: Boolean,
+    val hour: Int,
+    val minute: Int,
+)
+
+private class FakeReminderScheduler : ReminderScheduler {
+    val calls = mutableListOf<SyncCall>()
+
+    override fun syncSchedule(enabled: Boolean, hour: Int, minute: Int) {
+        calls += SyncCall(enabled = enabled, hour = hour, minute = minute)
     }
 }
