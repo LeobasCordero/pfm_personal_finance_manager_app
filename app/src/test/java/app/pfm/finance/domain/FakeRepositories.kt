@@ -9,12 +9,14 @@ import app.pfm.finance.domain.model.GoalContribution
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
+import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
+import app.pfm.finance.domain.repository.TransactionTemplateRepository
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -218,5 +220,27 @@ internal class FakeSavingsGoalRepository : SavingsGoalRepository {
         val saved = contribution.copy(id = assignedId)
         contributions.value = contributions.value + (assignedId to saved)
         return assignedId
+    }
+}
+
+internal class FakeTransactionTemplateRepository : TransactionTemplateRepository {
+    private val templates = MutableStateFlow<Map<Long, TransactionTemplate>>(emptyMap())
+    private var nextId = 1L
+
+    override fun observeActiveTemplates(): Flow<List<TransactionTemplate>> =
+        templates.map { map -> map.values.filter { it.isActive } }
+
+    override suspend fun getTemplateById(id: Long): TransactionTemplate? = templates.value[id]
+
+    override suspend fun upsertTemplate(template: TransactionTemplate): Long {
+        val assignedId = if (template.id == 0L) nextId++ else template.id
+        val saved = template.copy(id = assignedId)
+        templates.value = templates.value + (assignedId to saved)
+        return assignedId
+    }
+
+    override suspend fun deactivateTemplate(id: Long) {
+        val existing = templates.value[id] ?: return
+        templates.value = templates.value + (id to existing.copy(isActive = false))
     }
 }

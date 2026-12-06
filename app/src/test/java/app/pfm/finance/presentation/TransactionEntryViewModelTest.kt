@@ -5,15 +5,23 @@ import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.FakeAccountRepository
 import app.pfm.finance.domain.FakeCategoryRepository
 import app.pfm.finance.domain.FakeTransactionRepository
+import app.pfm.finance.domain.FakeTransactionTemplateRepository
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
+import app.pfm.finance.domain.model.TemplateFrequency
+import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.usecase.AddTransactionUseCase
+import app.pfm.finance.domain.usecase.ApplyTransactionTemplateUseCase
+import app.pfm.finance.domain.usecase.DeactivateTransactionTemplateUseCase
+import app.pfm.finance.domain.usecase.ObserveTransactionTemplatesUseCase
 import app.pfm.finance.domain.usecase.QueryTransactionsUseCase
+import app.pfm.finance.domain.usecase.SaveTransactionTemplateUseCase
+import app.pfm.finance.presentation.transactions.TemplateFeedback
 import app.pfm.finance.presentation.transactions.TransactionEntryViewModel
 import app.pfm.finance.presentation.transactions.TransactionFilterAction
 import java.math.BigDecimal
@@ -227,6 +235,133 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         assertTrue(viewModel.state.value.transactions.isEmpty())
     }
 
+    @Test
+    fun selectingLoanSaleOrBonusSwitchesToIncomeAndSavesWithSelectedKind() = runTest(dispatcher) {
+        val fixture = createFixture()
+        val debitId = fixture.accounts.save(
+            Account(
+                name = "BBVA Debito",
+                alias = "Nomina",
+                type = AccountType.DEBIT,
+                currency = CurrencyCode.MXN,
+                initialBalance = BigDecimal("1000.00"),
+                currentBalance = BigDecimal("1000.00"),
+            ),
+        )
+        fixture.categories.save(
+            Category(name = "Comida", iconName = "food", type = CategoryType.EXPENSE),
+        )
+        val incomeCategoryId = fixture.categories.save(
+            Category(name = "Ingresos", iconName = "wallet", type = CategoryType.INCOME),
+        )
+        val viewModel = fixture.createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(TransactionType.EXPENSE, viewModel.state.value.type)
+        assertEquals(TransactionKind.STANDARD, viewModel.state.value.selectedKind)
+
+        viewModel.onKindChange(TransactionKind.LOAN)
+        assertEquals(TransactionType.INCOME, viewModel.state.value.type)
+        assertEquals(TransactionKind.LOAN, viewModel.state.value.selectedKind)
+        assertEquals(incomeCategoryId, viewModel.state.value.selectedCategoryId)
+
+        viewModel.onDateChange("2026-04-16")
+        viewModel.onAmountChange("2500.00")
+        viewModel.onConceptChange("Prestamo amigo")
+        viewModel.onSaveTransaction()
+        advanceUntilIdle()
+
+        viewModel.onKindChange(TransactionKind.SALE)
+        viewModel.onAmountChange("600.00")
+        viewModel.onConceptChange("Venta escritorio")
+        viewModel.onSaveTransaction()
+        advanceUntilIdle()
+
+        viewModel.onKindChange(TransactionKind.BONUS)
+        viewModel.onAmountChange("400.00")
+        viewModel.onConceptChange("Bono productividad")
+        viewModel.onSaveTransaction()
+        advanceUntilIdle()
+
+        val savedKinds = viewModel.state.value.transactions.map { it.kind }.toSet()
+        assertEquals(
+            setOf(TransactionKind.LOAN, TransactionKind.SALE, TransactionKind.BONUS),
+            savedKinds,
+        )
+        assertEquals(BigDecimal("4500.00"), fixture.accounts.getById(debitId)?.currentBalance)
+
+        viewModel.onTypeChange(TransactionType.EXPENSE)
+        assertEquals(TransactionKind.STANDARD, viewModel.state.value.selectedKind)
+    }
+
+    @Test
+    fun savingRecurringTemplatePrefillingAndApplyingOneTimeTemplateWorksEndToEnd() = runTest(dispatcher) {
+        val fixture = createFixture()
+        val debitId = fixture.accounts.save(
+            Account(
+                name = "BBVA Debito",
+                alias = "Nomina",
+                type = AccountType.DEBIT,
+                currency = CurrencyCode.MXN,
+                initialBalance = BigDecimal("5000.00"),
+                currentBalance = BigDecimal("5000.00"),
+            ),
+        )
+        val expenseCategoryId = fixture.categories.save(
+            Category(name = "Servicios", iconName = "bolt", type = CategoryType.EXPENSE),
+        )
+        val viewModel = fixture.createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onTypeChange(TransactionType.EXPENSE)
+        viewModel.onAccountSelect(debitId)
+        viewModel.onCategorySelect(expenseCategoryId)
+        viewModel.onDateChange("2026-04-18")
+        viewModel.onAmountChange("850.00")
+        viewModel.onConceptChange("Internet casa")
+        viewModel.onTemplateNameChange("Internet mensual")
+        viewModel.onTemplateFrequencyChange(TemplateFrequency.RECURRING)
+        viewModel.onTemplateDayOfMonthChange("15")
+        viewModel.onSaveAsTemplate()
+        advanceUntilIdle()
+
+        assertEquals(TemplateFeedback.Saved, viewModel.state.value.templateFeedback)
+        assertEquals("", viewModel.state.value.templateName)
+        assertEquals("", viewModel.state.value.templateDayOfMonth)
+        val recurringTemplate = viewModel.state.value.templates.single()
+        assertEquals("Internet mensual", recurringTemplate.name)
+        assertEquals(TemplateFrequency.RECURRING, recurringTemplate.frequency)
+        assertEquals(15, recurringTemplate.dayOfMonth)
+
+        viewModel.onAmountChange("120.00")
+        viewModel.onConceptChange("Otro gasto")
+        viewModel.onPrefillFromTemplate(recurringTemplate)
+        assertEquals("850.00", viewModel.state.value.amount)
+        assertEquals("Internet casa", viewModel.state.value.concept)
+
+        viewModel.onAmountChange("300.00")
+        viewModel.onConceptChange("Lampara escritorio")
+        viewModel.onTemplateNameChange("Compra lampara")
+        viewModel.onTemplateFrequencyChange(TemplateFrequency.ONE_TIME)
+        viewModel.onSaveAsTemplate()
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.state.value.templates.size)
+        val oneTimeTemplate = viewModel.state.value.templates.first {
+            it.frequency == TemplateFrequency.ONE_TIME
+        }
+
+        viewModel.onApplyTemplate(oneTimeTemplate)
+        advanceUntilIdle()
+
+        assertEquals(TemplateFeedback.Applied, viewModel.state.value.templateFeedback)
+        assertEquals(1, viewModel.state.value.transactions.size)
+        assertEquals("Lampara escritorio", viewModel.state.value.transactions.single().concept)
+        assertEquals(BigDecimal("4700.00"), fixture.accounts.getById(debitId)?.currentBalance)
+        assertEquals(1, viewModel.state.value.templates.size)
+        assertEquals(recurringTemplate.id, viewModel.state.value.templates.single().id)
+    }
+
     private fun recordEntry(
         viewModel: TransactionEntryViewModel,
         type: TransactionType,
@@ -247,19 +382,35 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         val accounts = FakeAccountRepository()
         val categories = FakeCategoryRepository()
         val transactions = FakeTransactionRepository(accounts)
-        return TestFixture(accounts, categories, transactions)
+        val templates = FakeTransactionTemplateRepository()
+        return TestFixture(accounts, categories, transactions, templates)
     }
 
     private class TestFixture(
         val accounts: FakeAccountRepository,
         val categories: FakeCategoryRepository,
         val transactions: FakeTransactionRepository,
+        val templates: FakeTransactionTemplateRepository,
     ) {
-        fun createViewModel(): TransactionEntryViewModel = TransactionEntryViewModel(
-            accountRepository = accounts,
-            categoryRepository = categories,
-            addTransactionUseCase = AddTransactionUseCase(accounts, categories, transactions),
-            queryTransactionsUseCase = QueryTransactionsUseCase(transactions),
-        )
+        fun createViewModel(): TransactionEntryViewModel {
+            val addTransaction = AddTransactionUseCase(accounts, categories, transactions)
+            return TransactionEntryViewModel(
+                accountRepository = accounts,
+                categoryRepository = categories,
+                addTransactionUseCase = addTransaction,
+                queryTransactionsUseCase = QueryTransactionsUseCase(transactions),
+                observeTransactionTemplatesUseCase = ObserveTransactionTemplatesUseCase(templates),
+                saveTransactionTemplateUseCase = SaveTransactionTemplateUseCase(
+                    accountRepository = accounts,
+                    categoryRepository = categories,
+                    templateRepository = templates,
+                ),
+                deactivateTransactionTemplateUseCase = DeactivateTransactionTemplateUseCase(templates),
+                applyTransactionTemplateUseCase = ApplyTransactionTemplateUseCase(
+                    addTransactionUseCase = addTransaction,
+                    templateRepository = templates,
+                ),
+            )
+        }
     }
 }

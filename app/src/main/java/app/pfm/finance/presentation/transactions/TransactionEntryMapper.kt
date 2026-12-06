@@ -10,6 +10,8 @@ import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
+import app.pfm.finance.domain.model.TransactionKind
+import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.TransactionType
 import java.math.BigDecimal
 import kotlinx.datetime.Clock
@@ -23,6 +25,11 @@ internal sealed interface ParsedTransactionEntry {
     data class Valid(val transaction: Transaction) : ParsedTransactionEntry
     data object InvalidDate : ParsedTransactionEntry
     data class Failure(val error: DomainError) : ParsedTransactionEntry
+}
+
+internal sealed interface ParsedTemplateEntry {
+    data class Valid(val template: TransactionTemplate) : ParsedTemplateEntry
+    data class Failure(val error: DomainError) : ParsedTemplateEntry
 }
 
 internal fun todayIsoDate(): String =
@@ -97,8 +104,14 @@ internal fun applyTypeChange(
         sourceId = current.selectedAccountId,
         currentTargetId = current.targetAccountId,
     )
+    val resolvedKind = if (type == TransactionType.INCOME) {
+        current.selectedKind
+    } else {
+        TransactionKind.STANDARD
+    }
     return current.copy(
         type = type,
+        selectedKind = resolvedKind,
         selectedCategoryId = resolvedCategoryId,
         targetAccountId = resolvedTargetId,
         error = null,
@@ -176,12 +189,13 @@ internal fun buildTransactionFromState(state: TransactionEntryUiState): ParsedTr
                 concept = state.concept.trim(),
                 amount = BigDecimal(state.amount),
                 type = state.type,
+                kind = state.selectedKind,
             ),
         )
     }
 }
 
-private fun resolveTargetAccountId(
+internal fun resolveTargetAccountId(
     accounts: List<Account>,
     type: TransactionType,
     sourceId: Long?,

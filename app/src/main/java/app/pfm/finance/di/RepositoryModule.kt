@@ -5,11 +5,13 @@ import app.pfm.finance.data.repository.RoomAccountRepository
 import app.pfm.finance.data.repository.RoomCategoryRepository
 import app.pfm.finance.data.repository.RoomSavingsGoalRepository
 import app.pfm.finance.data.repository.RoomTransactionRepository
+import app.pfm.finance.data.repository.RoomTransactionTemplateRepository
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
+import app.pfm.finance.domain.repository.TransactionTemplateRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -34,6 +36,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSavingsGoalRepository(impl: RoomSavingsGoalRepository): SavingsGoalRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTransactionTemplateRepository(
+        impl: RoomTransactionTemplateRepository,
+    ): TransactionTemplateRepository
 
     @Binds
     @Singleton

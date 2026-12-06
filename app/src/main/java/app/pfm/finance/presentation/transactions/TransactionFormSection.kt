@@ -18,6 +18,7 @@ import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.Category
+import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.BoundedTextField
@@ -44,6 +45,10 @@ internal fun TransactionFormSection(
         TransactionTypeSelector(
             selected = state.type,
             onSelect = actions.onTypeChange,
+        )
+        TransactionKindSelector(
+            selected = state.selectedKind,
+            onSelect = actions.onKindChange,
         )
         AccountSelectorsBlock(state = state, actions = actions)
         if (state.availableCategories.isNotEmpty()) {
@@ -125,6 +130,37 @@ private fun TransactionTypeSelector(
                     label = { Text(stringResource(txType.labelRes())) },
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransactionKindSelector(
+    selected: TransactionKind,
+    onSelect: (TransactionKind) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
+        Text(
+            text = stringResource(R.string.entry_kind),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
+            TransactionKind.entries.forEach { kind ->
+                FilterChip(
+                    selected = kind == selected,
+                    onClick = { onSelect(kind) },
+                    label = { Text(stringResource(kind.labelRes())) },
+                )
+            }
+        }
+        if (selected == TransactionKind.LOAN) {
+            Text(
+                text = stringResource(R.string.entry_loan_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

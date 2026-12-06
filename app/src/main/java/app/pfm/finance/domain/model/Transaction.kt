@@ -12,4 +12,8 @@ data class Transaction(
     val concept: String,
     val amount: BigDecimal,
     val type: TransactionType,
-)
+    val kind: TransactionKind = TransactionKind.STANDARD,
+) {
+    val isOperatingIncome: Boolean
+        get() = type == TransactionType.INCOME && kind != TransactionKind.LOAN
+}

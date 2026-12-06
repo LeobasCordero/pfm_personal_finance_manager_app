@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.pfm.finance.domain.model.TransactionKind
 
 @Entity(
     tableName = "transactions",
@@ -54,4 +55,6 @@ data class TransactionEntity(
     val currency: String,
     @ColumnInfo(name = "type")
     val type: String,
+    @ColumnInfo(name = "kind", defaultValue = "STANDARD")
+    val kind: String = TransactionKind.STANDARD.name,
 )

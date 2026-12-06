@@ -27,6 +27,7 @@ fun TransactionEntryDestination(
         state = state,
         actions = TransactionEntryActions(
             onTypeChange = viewModel::onTypeChange,
+            onKindChange = viewModel::onKindChange,
             onAccountSelect = viewModel::onAccountSelect,
             onTargetAccountSelect = viewModel::onTargetAccountSelect,
             onCategorySelect = viewModel::onCategorySelect,
@@ -36,6 +37,15 @@ fun TransactionEntryDestination(
             onSaveTransaction = viewModel::onSaveTransaction,
             onFilterAction = viewModel::onFilterAction,
             onClearFilters = viewModel::onClearFilters,
+            templates = TemplateActions(
+                onNameChange = viewModel::onTemplateNameChange,
+                onFrequencyChange = viewModel::onTemplateFrequencyChange,
+                onDayOfMonthChange = viewModel::onTemplateDayOfMonthChange,
+                onSaveAsTemplate = viewModel::onSaveAsTemplate,
+                onPrefill = viewModel::onPrefillFromTemplate,
+                onApply = viewModel::onApplyTemplate,
+                onDeactivate = viewModel::onDeactivateTemplate,
+            ),
         ),
         modifier = modifier,
     )
@@ -60,6 +70,8 @@ fun TransactionEntryScreen(
             modifier = Modifier.padding(top = LedgerSpacing.s24),
         )
         TransactionFormSection(state = state, actions = actions)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        TransactionTemplatesSection(state = state, actions = actions.templates)
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         TransactionListSection(
             state = state,

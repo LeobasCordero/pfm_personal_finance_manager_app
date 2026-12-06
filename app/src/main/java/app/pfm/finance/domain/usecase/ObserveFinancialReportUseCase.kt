@@ -139,7 +139,9 @@ class ObserveFinancialReportUseCase @Inject constructor(
 
             when (transaction.type) {
                 TransactionType.INCOME -> {
-                    totalIncome = totalIncome.add(amountMxn)
+                    if (transaction.isOperatingIncome) {
+                        totalIncome = totalIncome.add(amountMxn)
+                    }
                 }
 
                 TransactionType.EXPENSE -> {

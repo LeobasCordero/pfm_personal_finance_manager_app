@@ -10,13 +10,20 @@ import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainResult
+import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
+import app.pfm.finance.domain.model.TransactionKind
+import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
 import app.pfm.finance.domain.usecase.AddTransactionUseCase
+import app.pfm.finance.domain.usecase.ApplyTransactionTemplateUseCase
+import app.pfm.finance.domain.usecase.DeactivateTransactionTemplateUseCase
+import app.pfm.finance.domain.usecase.ObserveTransactionTemplatesUseCase
 import app.pfm.finance.domain.usecase.QueryTransactionsUseCase
+import app.pfm.finance.domain.usecase.SaveTransactionTemplateUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,9 +42,28 @@ sealed interface TransactionFilterAction {
     data class Concept(val query: String) : TransactionFilterAction
 }
 
+sealed interface TemplateFeedback {
+    data object Saved : TemplateFeedback
+    data object Applied : TemplateFeedback
+    data object Deactivated : TemplateFeedback
+    data class Error(val error: DomainError) : TemplateFeedback
+}
+
+@Immutable
+data class TemplateActions(
+    val onNameChange: (String) -> Unit,
+    val onFrequencyChange: (TemplateFrequency) -> Unit,
+    val onDayOfMonthChange: (String) -> Unit,
+    val onSaveAsTemplate: () -> Unit,
+    val onPrefill: (TransactionTemplate) -> Unit,
+    val onApply: (TransactionTemplate) -> Unit,
+    val onDeactivate: (Long) -> Unit,
+)
+
 @Immutable
 data class TransactionEntryActions(
     val onTypeChange: (TransactionType) -> Unit,
+    val onKindChange: (TransactionKind) -> Unit,
     val onAccountSelect: (Long) -> Unit,
     val onTargetAccountSelect: (Long) -> Unit,
     val onCategorySelect: (Long) -> Unit,
@@ -47,6 +73,7 @@ data class TransactionEntryActions(
     val onSaveTransaction: () -> Unit,
     val onFilterAction: (TransactionFilterAction) -> Unit,
     val onClearFilters: () -> Unit,
+    val templates: TemplateActions,
 )
 
 @Immutable
@@ -54,7 +81,9 @@ data class TransactionEntryUiState(
     val accounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
+    val templates: List<TransactionTemplate> = emptyList(),
     val type: TransactionType = TransactionType.EXPENSE,
+    val selectedKind: TransactionKind = TransactionKind.STANDARD,
     val selectedAccountId: Long? = null,
     val targetAccountId: Long? = null,
     val selectedCategoryId: Long? = null,
@@ -64,6 +93,10 @@ data class TransactionEntryUiState(
     val error: DomainError? = null,
     val invalidDate: Boolean = false,
     val savedFeedback: Boolean = false,
+    val templateName: String = "",
+    val templateFrequency: TemplateFrequency = TemplateFrequency.FREQUENT,
+    val templateDayOfMonth: String = "",
+    val templateFeedback: TemplateFeedback? = null,
     val filterType: TransactionType? = null,
     val filterAccountId: Long? = null,
     val filterCategoryId: Long? = null,
@@ -88,6 +121,7 @@ data class TransactionEntryUiState(
             filterConceptQuery.isNotBlank()
 }
 
+@Suppress("TooManyFunctions", "LongParameterList")
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionEntryViewModel @Inject constructor(
@@ -95,6 +129,10 @@ class TransactionEntryViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val addTransactionUseCase: AddTransactionUseCase,
     private val queryTransactionsUseCase: QueryTransactionsUseCase,
+    private val observeTransactionTemplatesUseCase: ObserveTransactionTemplatesUseCase,
+    private val saveTransactionTemplateUseCase: SaveTransactionTemplateUseCase,
+    private val deactivateTransactionTemplateUseCase: DeactivateTransactionTemplateUseCase,
+    private val applyTransactionTemplateUseCase: ApplyTransactionTemplateUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow(TransactionEntryUiState())
     val state: StateFlow<TransactionEntryUiState> = _state.asStateFlow()
@@ -115,6 +153,11 @@ class TransactionEntryViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            observeTransactionTemplatesUseCase().collect { activeTemplates ->
+                _state.update { current -> current.copy(templates = activeTemplates) }
+            }
+        }
+        viewModelScope.launch {
             filterFlow
                 .flatMapLatest { filter ->
                     when (val result = queryTransactionsUseCase(filter)) {
@@ -130,6 +173,10 @@ class TransactionEntryViewModel @Inject constructor(
 
     fun onTypeChange(type: TransactionType) {
         _state.update { current -> applyTypeChange(current, type) }
+    }
+
+    fun onKindChange(kind: TransactionKind) {
+        _state.update { current -> applyKindChange(current, kind) }
     }
 
     fun onAccountSelect(accountId: Long) {
@@ -217,6 +264,86 @@ class TransactionEntryViewModel @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    fun onTemplateNameChange(proposed: String) {
+        _state.update { current ->
+            current.copy(
+                templateName = CaptureValidator.sanitizeBoundedText(proposed, CaptureLimits.NAME_MAX),
+                templateFeedback = null,
+            )
+        }
+    }
+
+    fun onTemplateFrequencyChange(frequency: TemplateFrequency) {
+        _state.update { current ->
+            current.copy(
+                templateFrequency = frequency,
+                templateDayOfMonth = if (frequency == TemplateFrequency.RECURRING) {
+                    current.templateDayOfMonth
+                } else {
+                    ""
+                },
+                templateFeedback = null,
+            )
+        }
+    }
+
+    fun onTemplateDayOfMonthChange(proposed: String) {
+        _state.update { current ->
+            val sanitized = CaptureValidator.sanitizeIntegerInput(
+                proposed,
+                CaptureLimits.DAY_MAX_DIGITS,
+            ) ?: return@update current
+            current.copy(templateDayOfMonth = sanitized, templateFeedback = null)
+        }
+    }
+
+    fun onSaveAsTemplate() {
+        when (val parsed = buildTemplateFromState(_state.value)) {
+            is ParsedTemplateEntry.Failure -> _state.update {
+                it.copy(templateFeedback = TemplateFeedback.Error(parsed.error))
+            }
+            is ParsedTemplateEntry.Valid -> viewModelScope.launch {
+                when (val result = saveTransactionTemplateUseCase(parsed.template)) {
+                    is DomainResult.Failure -> _state.update {
+                        it.copy(templateFeedback = TemplateFeedback.Error(result.error))
+                    }
+                    is DomainResult.Success -> _state.update { current ->
+                        current.copy(
+                            templateName = "",
+                            templateDayOfMonth = "",
+                            templateFeedback = TemplateFeedback.Saved,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun onPrefillFromTemplate(template: TransactionTemplate) {
+        _state.update { current -> applyPrefillFromTemplate(current, template) }
+    }
+
+    fun onApplyTemplate(template: TransactionTemplate) {
+        val targetDate = resolveApplyDate(_state.value.dateText)
+        viewModelScope.launch {
+            when (val result = applyTransactionTemplateUseCase(template, targetDate)) {
+                is DomainResult.Failure -> _state.update {
+                    it.copy(templateFeedback = TemplateFeedback.Error(result.error))
+                }
+                is DomainResult.Success -> _state.update {
+                    it.copy(templateFeedback = TemplateFeedback.Applied)
+                }
+            }
+        }
+    }
+
+    fun onDeactivateTemplate(templateId: Long) {
+        viewModelScope.launch {
+            deactivateTransactionTemplateUseCase(templateId)
+            _state.update { it.copy(templateFeedback = TemplateFeedback.Deactivated) }
         }
     }
 

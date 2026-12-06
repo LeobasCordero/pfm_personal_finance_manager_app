@@ -26,4 +26,6 @@ enum class DomainField {
     REMINDER_LEAD_DAYS,
     REMINDER_TIME,
     BACKUP_TIME,
+    TEMPLATE_NAME,
+    TEMPLATE_DAY_OF_MONTH,
 }

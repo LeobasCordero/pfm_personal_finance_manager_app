@@ -21,6 +21,7 @@ import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.Transaction
+import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.presentation.components.BoundedTextField
 import app.pfm.finance.presentation.theme.LedgerSpacing
@@ -210,11 +211,16 @@ private fun TransactionRow(
     val targetAccount = transaction.targetAccountId?.let { accountsById[it] }
     val categoryName = categoriesById[transaction.categoryId]?.name.orEmpty()
     val typeLabel = stringResource(transaction.type.labelRes())
+    val kindLabel = if (transaction.kind != TransactionKind.STANDARD) {
+        stringResource(transaction.kind.labelRes())
+    } else {
+        ""
+    }
     val currency = sourceAccount?.currency ?: CurrencyCode.MXN
     val currencyLabel = stringResource(currency.labelRes())
     val conceptTitle = transaction.concept.ifBlank { stringResource(R.string.entry_no_concept) }
     val accountSummary = buildAccountSummary(sourceAccount, targetAccount)
-    val metadataLine = listOf(transaction.date.toString(), typeLabel, categoryName)
+    val metadataLine = listOf(transaction.date.toString(), typeLabel, kindLabel, categoryName)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
     val amountColor = when (transaction.type) {
