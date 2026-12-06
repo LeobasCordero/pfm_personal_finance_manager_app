@@ -14,6 +14,7 @@ import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.options.OptionsViewModel
 import app.pfm.finance.presentation.options.TUTORIAL_STEP_COUNT
 import app.pfm.finance.presentation.theme.ThemeMode
+import app.pfm.finance.worker.DriveBackupScheduler
 import app.pfm.finance.worker.ReminderScheduler
 import java.math.BigDecimal
 import kotlin.test.assertEquals
@@ -196,7 +197,8 @@ class OptionsViewModelTest : MainDispatcherRule() {
     fun savesBackupScheduleAndTogglesLockOnResume() = runTest(dispatcher) {
         val repository = FakePreferencesRepository()
         val scheduler = FakeReminderScheduler()
-        val viewModel = createViewModel(repository, scheduler)
+        val backupScheduler = FakeDriveBackupScheduler()
+        val viewModel = createViewModel(repository, scheduler, backupScheduler = backupScheduler)
         advanceUntilIdle()
 
         viewModel.onToggleBackupSchedule(true)
@@ -210,11 +212,33 @@ class OptionsViewModelTest : MainDispatcherRule() {
         assertTrue(state.backupSaved)
         assertNull(state.backupError)
         assertTrue(state.lockOnResumeEnabled)
+        assertEquals(listOf(SyncCall(enabled = true, hour = 21, minute = 30)), backupScheduler.calls)
         val stored = repository.observePreferences().first()
         assertTrue(stored.backupScheduleEnabled)
         assertEquals(21, stored.backupHour)
         assertEquals(30, stored.backupMinute)
         assertTrue(stored.lockOnResumeEnabled)
+    }
+
+    @Test
+    fun disablingBackupScheduleCancelsBackupSchedulerImmediately() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository().apply {
+            updateBackupSchedule(enabled = true, hour = 22, minute = 15)
+        }
+        val scheduler = FakeReminderScheduler()
+        val backupScheduler = FakeDriveBackupScheduler()
+        val viewModel = createViewModel(repository, scheduler, backupScheduler = backupScheduler)
+        advanceUntilIdle()
+
+        viewModel.onToggleBackupSchedule(false)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.backupScheduleEnabled)
+        assertFalse(repository.observePreferences().first().backupScheduleEnabled)
+        assertEquals(
+            listOf(SyncCall(enabled = false, hour = 22, minute = 15)),
+            backupScheduler.calls,
+        )
     }
 
     @Test
@@ -302,6 +326,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
         repository: FakePreferencesRepository,
         scheduler: FakeReminderScheduler,
         exchangeRateRepository: FakeExchangeRateRepository = FakeExchangeRateRepository(),
+        backupScheduler: FakeDriveBackupScheduler = FakeDriveBackupScheduler(),
     ): OptionsViewModel = OptionsViewModel(
         preferencesRepository = repository,
         updatePreferencesUseCase = UpdatePreferencesUseCase(repository),
@@ -310,6 +335,7 @@ class OptionsViewModelTest : MainDispatcherRule() {
             preferencesRepository = repository,
         ),
         reminderScheduler = scheduler,
+        driveBackupScheduler = backupScheduler,
     )
 }
 
@@ -320,6 +346,14 @@ private data class SyncCall(
 )
 
 private class FakeReminderScheduler : ReminderScheduler {
+    val calls = mutableListOf<SyncCall>()
+
+    override fun syncSchedule(enabled: Boolean, hour: Int, minute: Int) {
+        calls += SyncCall(enabled = enabled, hour = hour, minute = minute)
+    }
+}
+
+private class FakeDriveBackupScheduler : DriveBackupScheduler {
     val calls = mutableListOf<SyncCall>()
 
     override fun syncSchedule(enabled: Boolean, hour: Int, minute: Int) {

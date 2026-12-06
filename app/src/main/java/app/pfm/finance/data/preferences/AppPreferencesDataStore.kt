@@ -1,6 +1,7 @@
 package app.pfm.finance.data.preferences
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -130,6 +131,33 @@ class AppPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun restoreNonSensitivePreferences(prefs: AppPreferences) {
+        dataStore.edit { preferences ->
+            preferences[KEY_THEME_MODE] = prefs.themeMode.name
+            preferences[KEY_MONTHLY_INCOME] = prefs.monthlyIncome.toPlainString()
+            preferences[KEY_USD_TO_MXN_RATE] = prefs.usdToMxnRate.toPlainString()
+            setOrRemove(preferences, KEY_USD_PER_MXN, prefs.usdPerMxn?.toPlainString())
+            setOrRemove(preferences, KEY_JPY_PER_MXN, prefs.jpyPerMxn?.toPlainString())
+            setOrRemove(preferences, KEY_CAD_PER_MXN, prefs.cadPerMxn?.toPlainString())
+            setOrRemove(preferences, KEY_EXCHANGE_RATE_DATE, prefs.exchangeRateDate?.toString())
+            setOrRemove(
+                preferences,
+                KEY_LAST_EXCHANGE_RATE_UPDATE_MS,
+                prefs.lastExchangeRateUpdate?.toEpochMilliseconds(),
+            )
+            setOrRemove(preferences, KEY_LAST_RECONCILED_YEAR, prefs.lastReconciledMonth?.year)
+            setOrRemove(preferences, KEY_LAST_RECONCILED_MONTH, prefs.lastReconciledMonth?.month)
+            preferences[KEY_REMINDERS_ENABLED] = prefs.remindersEnabled
+            preferences[KEY_PAYMENT_REMINDER_LEAD_DAYS] = prefs.paymentReminderLeadDays
+            preferences[KEY_REMINDER_HOUR] = prefs.reminderHour
+            preferences[KEY_REMINDER_MINUTE] = prefs.reminderMinute
+            preferences[KEY_BACKUP_SCHEDULE_ENABLED] = prefs.backupScheduleEnabled
+            preferences[KEY_BACKUP_HOUR] = prefs.backupHour
+            preferences[KEY_BACKUP_MINUTE] = prefs.backupMinute
+            preferences[KEY_LOCK_ON_RESUME_ENABLED] = prefs.lockOnResumeEnabled
+        }
+    }
+
     companion object {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_MONTHLY_INCOME = stringPreferencesKey("monthly_income")
@@ -163,6 +191,18 @@ class AppPreferencesDataStore @Inject constructor(
             backupMinute = preferences[KEY_BACKUP_MINUTE] ?: AppPreferences.DEFAULT_BACKUP_MINUTE,
             lockOnResumeEnabled = preferences[KEY_LOCK_ON_RESUME_ENABLED] ?: false,
         )
+    }
+}
+
+private fun <T> setOrRemove(
+    preferences: MutablePreferences,
+    key: Preferences.Key<T>,
+    value: T?,
+) {
+    if (value == null) {
+        preferences.remove(key)
+    } else {
+        preferences[key] = value
     }
 }
 
