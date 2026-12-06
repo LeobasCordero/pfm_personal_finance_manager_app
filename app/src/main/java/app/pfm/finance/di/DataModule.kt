@@ -10,6 +10,7 @@ import app.pfm.finance.data.local.dao.AccountDao
 import app.pfm.finance.data.local.dao.CategoryDao
 import app.pfm.finance.data.local.dao.SavingsGoalDao
 import app.pfm.finance.data.local.dao.TransactionDao
+import app.pfm.finance.data.local.dao.TransactionTemplateDao
 import app.pfm.finance.data.local.database.DefaultCategoriesCallback
 import app.pfm.finance.data.local.database.PfmDatabase
 import app.pfm.finance.data.local.database.PfmDatabaseMigrations
@@ -34,7 +35,10 @@ object DataModule {
         context,
         PfmDatabase::class.java,
         DATABASE_NAME,
-    ).addMigrations(PfmDatabaseMigrations.MIGRATION_1_2)
+    ).addMigrations(
+        PfmDatabaseMigrations.MIGRATION_1_2,
+        PfmDatabaseMigrations.MIGRATION_2_3,
+    )
         .addCallback(DefaultCategoriesCallback())
         .build()
 
@@ -49,6 +53,10 @@ object DataModule {
 
     @Provides
     fun provideSavingsGoalDao(database: PfmDatabase): SavingsGoalDao = database.savingsGoalDao()
+
+    @Provides
+    fun provideTransactionTemplateDao(database: PfmDatabase): TransactionTemplateDao =
+        database.transactionTemplateDao()
 
     @Provides
     @Singleton

@@ -187,8 +187,10 @@ class ObserveFinancialChartsUseCase @Inject constructor(
 
             when (transaction.type) {
                 TransactionType.INCOME -> {
-                    val previous = incomeByMonth[monthKey] ?: ZERO_MXN
-                    incomeByMonth[monthKey] = previous.add(amountMxn)
+                    if (transaction.isOperatingIncome) {
+                        val previous = incomeByMonth[monthKey] ?: ZERO_MXN
+                        incomeByMonth[monthKey] = previous.add(amountMxn)
+                    }
                 }
 
                 TransactionType.EXPENSE -> {

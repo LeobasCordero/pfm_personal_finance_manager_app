@@ -32,6 +32,7 @@ private fun fieldValidationErrorResId(error: DomainError): Int? = when (error) {
 private fun invalidDayOrScheduleResId(field: DomainField): Int = when (field) {
     DomainField.REMINDER_LEAD_DAYS -> R.string.error_invalid_lead_days
     DomainField.REMINDER_TIME, DomainField.BACKUP_TIME -> R.string.error_invalid_time
+    DomainField.TEMPLATE_DAY_OF_MONTH -> R.string.error_invalid_day_of_month
     else -> R.string.error_invalid_day_of_month
 }
 

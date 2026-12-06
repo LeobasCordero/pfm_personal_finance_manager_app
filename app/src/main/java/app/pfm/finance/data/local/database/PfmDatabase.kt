@@ -8,11 +8,13 @@ import app.pfm.finance.data.local.dao.AccountDao
 import app.pfm.finance.data.local.dao.CategoryDao
 import app.pfm.finance.data.local.dao.SavingsGoalDao
 import app.pfm.finance.data.local.dao.TransactionDao
+import app.pfm.finance.data.local.dao.TransactionTemplateDao
 import app.pfm.finance.data.local.entity.AccountEntity
 import app.pfm.finance.data.local.entity.CategoryEntity
 import app.pfm.finance.data.local.entity.GoalContributionEntity
 import app.pfm.finance.data.local.entity.SavingsGoalEntity
 import app.pfm.finance.data.local.entity.TransactionEntity
+import app.pfm.finance.data.local.entity.TransactionTemplateEntity
 
 @Database(
     entities = [
@@ -21,8 +23,9 @@ import app.pfm.finance.data.local.entity.TransactionEntity
         TransactionEntity::class,
         SavingsGoalEntity::class,
         GoalContributionEntity::class,
+        TransactionTemplateEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(PfmTypeConverters::class)
@@ -31,4 +34,5 @@ abstract class PfmDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun savingsGoalDao(): SavingsGoalDao
+    abstract fun transactionTemplateDao(): TransactionTemplateDao
 }

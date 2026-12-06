@@ -39,4 +39,46 @@ object PfmDatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `transactions` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'STANDARD'",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `transaction_templates` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, " +
+                    "`frequency` TEXT NOT NULL, " +
+                    "`account_id` INTEGER NOT NULL, " +
+                    "`target_account_id` INTEGER, " +
+                    "`category_id` INTEGER NOT NULL, " +
+                    "`concept` TEXT NOT NULL, " +
+                    "`amount_minor` INTEGER NOT NULL, " +
+                    "`day_of_month` INTEGER, " +
+                    "`is_active` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`account_id`) REFERENCES `accounts`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                    "FOREIGN KEY(`target_account_id`) REFERENCES `accounts`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                    "FOREIGN KEY(`category_id`) REFERENCES `categories`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE RESTRICT " +
+                    ")",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_transaction_templates_account_id` " +
+                    "ON `transaction_templates` (`account_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_transaction_templates_target_account_id` " +
+                    "ON `transaction_templates` (`target_account_id`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_transaction_templates_category_id` " +
+                    "ON `transaction_templates` (`category_id`)",
+            )
+        }
+    }
 }

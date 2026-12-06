@@ -87,7 +87,9 @@ class ObserveDashboardSummaryUseCase @Inject constructor(
             val currency = accountsById[transaction.accountId]?.currency ?: CurrencyCode.MXN
             when (transaction.type) {
                 TransactionType.INCOME -> {
-                    monthlyIncome = monthlyIncome.add(toMxn(transaction.amount, currency, usdRate))
+                    if (transaction.isOperatingIncome) {
+                        monthlyIncome = monthlyIncome.add(toMxn(transaction.amount, currency, usdRate))
+                    }
                 }
 
                 TransactionType.EXPENSE -> {
