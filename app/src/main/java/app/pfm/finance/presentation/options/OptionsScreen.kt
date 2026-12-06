@@ -26,10 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import app.pfm.finance.R
-import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
-import app.pfm.finance.presentation.components.IntegerRangeField
 import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerPalette
 import app.pfm.finance.presentation.theme.LedgerSpacing
@@ -39,12 +37,7 @@ import app.pfm.finance.presentation.theme.ThemeMode
 @Composable
 fun OptionsScreen(
     state: OptionsUiState,
-    onThemeChange: (ThemeMode) -> Unit,
-    onMonthlyIncomeChange: (String) -> Unit,
-    onUsdExchangeRateChange: (String) -> Unit,
-    onSavePreferences: () -> Unit,
-    onLeadDaysChange: (String) -> Unit,
-    onCheckLeadDays: () -> Unit,
+    actions: OptionsActions,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -68,36 +61,25 @@ fun OptionsScreen(
             ThemeChoice(
                 mode = mode,
                 selected = mode == state.theme,
-                onSelect = { onThemeChange(mode) },
+                onSelect = { actions.onThemeChange(mode) },
             )
         }
         FinancialPreferencesSection(
             state = state,
-            onMonthlyIncomeChange = onMonthlyIncomeChange,
-            onUsdExchangeRateChange = onUsdExchangeRateChange,
-            onSavePreferences = onSavePreferences,
+            onMonthlyIncomeChange = actions.onMonthlyIncomeChange,
+            onUsdExchangeRateChange = actions.onUsdExchangeRateChange,
+            onSavePreferences = actions.onSavePreferences,
         )
-        IntegerRangeField(
-            value = state.leadDays,
-            label = stringResource(R.string.options_lead_days),
-            maxDigits = CaptureLimits.DAY_MAX_DIGITS,
-            issue = state.leadDaysIssue,
-            onValueChange = onLeadDaysChange,
-            modifier = Modifier.padding(top = LedgerSpacing.s8),
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        OptionsReminderBackupSection(
+            state = state,
+            actions = actions,
         )
-        Button(
-            onClick = onCheckLeadDays,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.entry_check))
-        }
-        if (state.leadDaysAccepted) {
-            Text(
-                text = stringResource(R.string.format_valid),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        OptionsAboutTutorialSection(
+            state = state,
+            actions = actions,
+        )
     }
 }
 

@@ -9,8 +9,27 @@ data class AppPreferences(
     val usdToMxnRate: BigDecimal = DEFAULT_USD_TO_MXN_RATE,
     val lastExchangeRateUpdate: Instant? = null,
     val lastReconciledMonth: YearMonthKey? = null,
+    val remindersEnabled: Boolean = true,
+    val paymentReminderLeadDays: Int = DEFAULT_REMINDER_LEAD_DAYS,
+    val reminderHour: Int = DEFAULT_REMINDER_HOUR,
+    val reminderMinute: Int = DEFAULT_REMINDER_MINUTE,
+    val backupScheduleEnabled: Boolean = false,
+    val backupHour: Int = DEFAULT_BACKUP_HOUR,
+    val backupMinute: Int = DEFAULT_BACKUP_MINUTE,
+    val lockOnResumeEnabled: Boolean = false,
 ) {
     companion object {
         val DEFAULT_USD_TO_MXN_RATE: BigDecimal = BigDecimal("20.00")
+        const val DEFAULT_REMINDER_LEAD_DAYS: Int = 3
+        const val DEFAULT_REMINDER_HOUR: Int = 9
+        const val DEFAULT_REMINDER_MINUTE: Int = 0
+        const val DEFAULT_BACKUP_HOUR: Int = 22
+        const val DEFAULT_BACKUP_MINUTE: Int = 0
+        const val MIN_LEAD_DAYS: Int = 0
+        const val MAX_LEAD_DAYS: Int = 30
+        const val MIN_HOUR: Int = 0
+        const val MAX_HOUR: Int = 23
+        const val MIN_MINUTE: Int = 0
+        const val MAX_MINUTE: Int = 59
     }
 }

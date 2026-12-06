@@ -71,7 +71,10 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.work)
+    implementation(libs.work.runtime.ktx)
     ksp(libs.hilt.compiler)
+    ksp(libs.androidx.hilt.compiler)
     ksp(libs.kotlin.metadata.jvm)
 
     implementation(platform(libs.compose.bom))

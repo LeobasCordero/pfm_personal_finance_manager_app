@@ -152,6 +152,36 @@ internal class FakePreferencesRepository : PreferencesRepository {
     override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {
         state.value = state.value.copy(lastReconciledMonth = yearMonth)
     }
+
+    override suspend fun updateReminderSettings(
+        enabled: Boolean,
+        leadDays: Int,
+        hour: Int,
+        minute: Int,
+    ) {
+        state.value = state.value.copy(
+            remindersEnabled = enabled,
+            paymentReminderLeadDays = leadDays,
+            reminderHour = hour,
+            reminderMinute = minute,
+        )
+    }
+
+    override suspend fun updateBackupSchedule(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+    ) {
+        state.value = state.value.copy(
+            backupScheduleEnabled = enabled,
+            backupHour = hour,
+            backupMinute = minute,
+        )
+    }
+
+    override suspend fun updateLockOnResume(enabled: Boolean) {
+        state.value = state.value.copy(lockOnResumeEnabled = enabled)
+    }
 }
 
 internal class FakeSavingsGoalRepository : SavingsGoalRepository {

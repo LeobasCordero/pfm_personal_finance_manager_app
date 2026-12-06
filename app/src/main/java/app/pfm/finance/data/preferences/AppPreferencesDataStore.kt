@@ -2,6 +2,7 @@ package app.pfm.finance.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -43,7 +44,7 @@ class AppPreferencesDataStore @Inject constructor(
                 usdToMxnRate = usdToMxnRate,
                 lastExchangeRateUpdate = lastExchangeRateUpdate,
                 lastReconciledMonth = lastReconciledMonth,
-            )
+            ).withReminderAndBackupPreferences(preferences)
         }
 
     suspend fun updateThemeMode(mode: AppThemeMode) {
@@ -72,6 +73,52 @@ class AppPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun updateReminderSettings(
+        enabled: Boolean,
+        leadDays: Int,
+        hour: Int,
+        minute: Int,
+    ) {
+        dataStore.edit { preferences ->
+            preferences[KEY_REMINDERS_ENABLED] = enabled
+            preferences[KEY_PAYMENT_REMINDER_LEAD_DAYS] = leadDays
+            preferences[KEY_REMINDER_HOUR] = hour
+            preferences[KEY_REMINDER_MINUTE] = minute
+        }
+    }
+
+    suspend fun updateBackupSchedule(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+    ) {
+        dataStore.edit { preferences ->
+            preferences[KEY_BACKUP_SCHEDULE_ENABLED] = enabled
+            preferences[KEY_BACKUP_HOUR] = hour
+            preferences[KEY_BACKUP_MINUTE] = minute
+        }
+    }
+
+    suspend fun updateLockOnResume(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_LOCK_ON_RESUME_ENABLED] = enabled
+        }
+    }
+
+    private fun AppPreferences.withReminderAndBackupPreferences(
+        preferences: Preferences,
+    ): AppPreferences = copy(
+        remindersEnabled = preferences[KEY_REMINDERS_ENABLED] ?: true,
+        paymentReminderLeadDays = preferences[KEY_PAYMENT_REMINDER_LEAD_DAYS]
+            ?: AppPreferences.DEFAULT_REMINDER_LEAD_DAYS,
+        reminderHour = preferences[KEY_REMINDER_HOUR] ?: AppPreferences.DEFAULT_REMINDER_HOUR,
+        reminderMinute = preferences[KEY_REMINDER_MINUTE] ?: AppPreferences.DEFAULT_REMINDER_MINUTE,
+        backupScheduleEnabled = preferences[KEY_BACKUP_SCHEDULE_ENABLED] ?: false,
+        backupHour = preferences[KEY_BACKUP_HOUR] ?: AppPreferences.DEFAULT_BACKUP_HOUR,
+        backupMinute = preferences[KEY_BACKUP_MINUTE] ?: AppPreferences.DEFAULT_BACKUP_MINUTE,
+        lockOnResumeEnabled = preferences[KEY_LOCK_ON_RESUME_ENABLED] ?: false,
+    )
+
     private fun parseYearMonth(year: Int?, month: Int?): YearMonthKey? =
         if (year != null && month != null && month in YearMonthKey.MIN_MONTH..YearMonthKey.MAX_MONTH) {
             YearMonthKey(year = year, month = month)
@@ -86,5 +133,13 @@ class AppPreferencesDataStore @Inject constructor(
         private val KEY_LAST_EXCHANGE_RATE_UPDATE_MS = longPreferencesKey("last_exchange_rate_update_ms")
         private val KEY_LAST_RECONCILED_YEAR = intPreferencesKey("last_reconciled_year")
         private val KEY_LAST_RECONCILED_MONTH = intPreferencesKey("last_reconciled_month")
+        private val KEY_REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
+        private val KEY_PAYMENT_REMINDER_LEAD_DAYS = intPreferencesKey("payment_reminder_lead_days")
+        private val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
+        private val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+        private val KEY_BACKUP_SCHEDULE_ENABLED = booleanPreferencesKey("backup_schedule_enabled")
+        private val KEY_BACKUP_HOUR = intPreferencesKey("backup_hour")
+        private val KEY_BACKUP_MINUTE = intPreferencesKey("backup_minute")
+        private val KEY_LOCK_ON_RESUME_ENABLED = booleanPreferencesKey("lock_on_resume_enabled")
     }
 }

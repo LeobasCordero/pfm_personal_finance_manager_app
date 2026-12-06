@@ -45,6 +45,15 @@ Android Studio opens the same project and runs the debug variant. The debug keys
 
 When the app opens, the screen is the movement entry. The index reaches the dashboard, accounts, charts, report, strategies, goals, and options. Opening the app again returns to the entry.
 
+## Options
+
+From **Options**, you configure the app's local preferences:
+
+- **Local reminders**: scheduled with WorkManager and delivered through the device's `NotificationManager`, with no external push services. You can configure advance days for upcoming payments, the daily reminder time, alerts for goals without a deposit in the current period, and the monthly reconciliation reminder.
+- **Backup schedule**: configurable local time, prepared for scheduling backups to `/backup-mpf/`.
+- **Lock on return**: requires the device credential when returning to the app from the background.
+- **About and tutorial**: Personal Financial Manager information, open-source licenses for its dependencies, and a step-by-step tutorial inside Options.
+
 ## MCP
 
 The phone MCP server arrives in a later change. When it exists, it will listen only on `127.0.0.1`, only in debug builds, and it will stay off until the person turns it on from that same phone. The screen will show the port, a token generated on the device, and a block to paste into the AI client installed on that phone. The tools will be `add_transaction`, `get_account_balances`, `get_debt_recommendations`, and `list_categories`. The token is not written in this file or in the repository.

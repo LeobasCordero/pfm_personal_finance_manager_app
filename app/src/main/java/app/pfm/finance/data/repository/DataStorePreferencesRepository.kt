@@ -31,4 +31,34 @@ class DataStorePreferencesRepository @Inject constructor(
     override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {
         preferencesDataStore.updateLastReconciledMonth(yearMonth)
     }
+
+    override suspend fun updateReminderSettings(
+        enabled: Boolean,
+        leadDays: Int,
+        hour: Int,
+        minute: Int,
+    ) {
+        preferencesDataStore.updateReminderSettings(
+            enabled = enabled,
+            leadDays = leadDays,
+            hour = hour,
+            minute = minute,
+        )
+    }
+
+    override suspend fun updateBackupSchedule(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+    ) {
+        preferencesDataStore.updateBackupSchedule(
+            enabled = enabled,
+            hour = hour,
+            minute = minute,
+        )
+    }
+
+    override suspend fun updateLockOnResume(enabled: Boolean) {
+        preferencesDataStore.updateLockOnResume(enabled)
+    }
 }

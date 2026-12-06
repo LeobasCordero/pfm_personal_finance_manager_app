@@ -18,7 +18,7 @@ The system SHALL show the movement entry as the start destination. Reopening the
 - **THEN** the visible screen is the movement entry
 
 ### Requirement: An index reaches the other sections
-The system SHALL offer an index to the dashboard, accounts, charts, report, strategies, goals and options. Sections that are not yet implemented (charts) SHALL say that they are completed later, while entry, dashboard, accounts, report, strategies, goals and options SHALL display their connected screens.
+The system SHALL offer an index to the dashboard, accounts, charts, report, strategies, goals and options. All index sections (entry, dashboard, accounts, charts, report, strategies, goals and options) SHALL display their connected screens.
 
 #### Scenario: Open options from the index
 - **WHEN** the person chooses options in the index
@@ -27,6 +27,10 @@ The system SHALL offer an index to the dashboard, accounts, charts, report, stra
 #### Scenario: Open dashboard from the index
 - **WHEN** the person chooses dashboard in the index
 - **THEN** the financial dashboard screen is shown with current liquidity and debt totals
+
+#### Scenario: Open charts from the index
+- **WHEN** the person chooses charts in the index
+- **THEN** the financial charts screen is shown with Vico charts or an empty state when there is no data
 
 #### Scenario: Open strategies from the index
 - **WHEN** the person chooses strategies in the index

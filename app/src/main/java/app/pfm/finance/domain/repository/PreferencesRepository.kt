@@ -13,4 +13,7 @@ interface PreferencesRepository {
     suspend fun updateMonthlyIncome(income: BigDecimal)
     suspend fun updateUsdExchangeRate(rate: BigDecimal, updatedAt: Instant)
     suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey)
+    suspend fun updateReminderSettings(enabled: Boolean, leadDays: Int, hour: Int, minute: Int)
+    suspend fun updateBackupSchedule(enabled: Boolean, hour: Int, minute: Int)
+    suspend fun updateLockOnResume(enabled: Boolean)
 }

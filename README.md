@@ -45,6 +45,15 @@ Android Studio abre el mismo proyecto y ejecuta la variante debug. El keystore d
 
 Al abrir la app, la pantalla es el alta de movimiento. El índice lleva al panel, las cuentas, los gráficos, el resumen, las estrategias, las metas y las opciones. Al volver a entrar, la app regresa al alta.
 
+## Opciones
+
+Desde **Opciones** se configuran las preferencias locales de la app:
+
+- **Recordatorios locales**: programados con WorkManager y entregados con `NotificationManager` del dispositivo, sin servicios push externos. Permite definir los días de anticipación para pagos próximos, la hora diaria de aviso, recordatorios de metas sin abono en el periodo y el aviso de conciliación mensual.
+- **Horario de respaldo**: hora local configurable, preparada para la programación del respaldo en `/backup-mpf/`.
+- **Bloqueo al volver**: requiere la credencial del dispositivo al regresar a la app desde segundo plano.
+- **About y tutorial**: información de Personal Financial Manager, licencias libres de sus dependencias y un tutorial paso a paso dentro de Opciones.
+
 ## MCP
 
 El servidor MCP del teléfono llega en un cambio posterior. Cuando exista, escuchará solo en `127.0.0.1`, solo en compilaciones de depuración, y permanecerá apagado hasta que la persona lo encienda en el mismo teléfono. La pantalla mostrará el puerto, un token generado en el dispositivo y un bloque para pegar en el cliente de IA instalado en ese teléfono. Las herramientas serán `add_transaction`, `get_account_balances`, `get_debt_recommendations` y `list_categories`. El token no se escribe en este archivo ni en el repositorio.

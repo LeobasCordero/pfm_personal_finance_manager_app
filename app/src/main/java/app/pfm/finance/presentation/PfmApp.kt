@@ -22,24 +22,19 @@ import app.pfm.finance.presentation.navigation.OptionsRoute
 import app.pfm.finance.presentation.navigation.ReportsRoute
 import app.pfm.finance.presentation.navigation.StrategiesRoute
 import app.pfm.finance.presentation.navigation.TransactionEntryRoute
+import app.pfm.finance.presentation.options.OptionsActions
 import app.pfm.finance.presentation.options.OptionsScreen
 import app.pfm.finance.presentation.options.OptionsUiState
 import app.pfm.finance.presentation.recommendations.StrategiesDestination
 import app.pfm.finance.presentation.reports.ReportsDestination
 import app.pfm.finance.presentation.shell.LedgerScaffold
 import app.pfm.finance.presentation.shell.LedgerSection
-import app.pfm.finance.presentation.theme.ThemeMode
 import app.pfm.finance.presentation.transactions.TransactionEntryDestination
 
 @Composable
 fun PfmApp(
     optionsState: OptionsUiState,
-    onThemeChange: (ThemeMode) -> Unit,
-    onMonthlyIncomeChange: (String) -> Unit,
-    onUsdExchangeRateChange: (String) -> Unit,
-    onSavePreferences: () -> Unit,
-    onLeadDaysChange: (String) -> Unit,
-    onCheckLeadDays: () -> Unit,
+    optionsActions: OptionsActions,
 ) {
     val navController = rememberNavController()
     val sections = ledgerSections()
@@ -60,12 +55,7 @@ fun PfmApp(
         PfmNavHost(
             navController = navController,
             optionsState = optionsState,
-            onThemeChange = onThemeChange,
-            onMonthlyIncomeChange = onMonthlyIncomeChange,
-            onUsdExchangeRateChange = onUsdExchangeRateChange,
-            onSavePreferences = onSavePreferences,
-            onLeadDaysChange = onLeadDaysChange,
-            onCheckLeadDays = onCheckLeadDays,
+            optionsActions = optionsActions,
         )
     }
 }
@@ -74,12 +64,7 @@ fun PfmApp(
 private fun PfmNavHost(
     navController: NavHostController,
     optionsState: OptionsUiState,
-    onThemeChange: (ThemeMode) -> Unit,
-    onMonthlyIncomeChange: (String) -> Unit,
-    onUsdExchangeRateChange: (String) -> Unit,
-    onSavePreferences: () -> Unit,
-    onLeadDaysChange: (String) -> Unit,
-    onCheckLeadDays: () -> Unit,
+    optionsActions: OptionsActions,
 ) {
     NavHost(
         navController = navController,
@@ -88,36 +73,31 @@ private fun PfmNavHost(
         composable<TransactionEntryRoute> {
             TransactionEntryDestination()
         }
-            composable<DashboardRoute> {
-                DashboardDestination()
-            }
-            composable<AccountsRoute> {
-                AccountsDestination()
-            }
-            composable<ChartsRoute> {
-                ChartsDestination()
-            }
-            composable<ReportsRoute> {
-                ReportsDestination()
-            }
-            composable<StrategiesRoute> {
-                StrategiesDestination()
-            }
-            composable<GoalsRoute> {
-                GoalsDestination()
-            }
-            composable<OptionsRoute> {
-                OptionsScreen(
-                    state = optionsState,
-                    onThemeChange = onThemeChange,
-                    onMonthlyIncomeChange = onMonthlyIncomeChange,
-                    onUsdExchangeRateChange = onUsdExchangeRateChange,
-                    onSavePreferences = onSavePreferences,
-                    onLeadDaysChange = onLeadDaysChange,
-                    onCheckLeadDays = onCheckLeadDays,
-                )
-            }
+        composable<DashboardRoute> {
+            DashboardDestination()
         }
+        composable<AccountsRoute> {
+            AccountsDestination()
+        }
+        composable<ChartsRoute> {
+            ChartsDestination()
+        }
+        composable<ReportsRoute> {
+            ReportsDestination()
+        }
+        composable<StrategiesRoute> {
+            StrategiesDestination()
+        }
+        composable<GoalsRoute> {
+            GoalsDestination()
+        }
+        composable<OptionsRoute> {
+            OptionsScreen(
+                state = optionsState,
+                actions = optionsActions,
+            )
+        }
+    }
 }
 
 @Composable
