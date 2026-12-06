@@ -10,6 +10,7 @@ import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainResult
+import app.pfm.finance.domain.model.ReceiptDraft
 import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
@@ -25,6 +26,7 @@ import app.pfm.finance.domain.usecase.ObserveTransactionTemplatesUseCase
 import app.pfm.finance.domain.usecase.QueryTransactionsUseCase
 import app.pfm.finance.domain.usecase.SaveTransactionTemplateUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.math.RoundingMode
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +73,7 @@ data class TransactionEntryActions(
     val onAmountChange: (String) -> Unit,
     val onConceptChange: (String) -> Unit,
     val onSaveTransaction: () -> Unit,
+    val onScanReceipt: () -> Unit = {},
     val onFilterAction: (TransactionFilterAction) -> Unit,
     val onClearFilters: () -> Unit,
     val templates: TemplateActions,
@@ -233,6 +236,33 @@ class TransactionEntryViewModel @Inject constructor(
         _state.update { current ->
             current.copy(
                 concept = CaptureValidator.sanitizeBoundedText(proposed, CaptureLimits.CONCEPT_MAX),
+                error = null,
+                invalidDate = false,
+                savedFeedback = false,
+            )
+        }
+    }
+
+    fun applyScannedDraft(draft: ReceiptDraft) {
+        _state.update { current ->
+            val sanitizedAmount = draft.amount
+                ?.let { amount ->
+                    val scaled = if (amount.scale() > current.currency.minorUnitScale) {
+                        amount.setScale(current.currency.minorUnitScale, RoundingMode.HALF_UP)
+                    } else {
+                        amount
+                    }
+                    CaptureValidator.sanitizeAmountInput(scaled.toPlainString(), current.currency)
+                }
+                ?: current.amount
+            val updatedDate = draft.date?.toString() ?: current.dateText
+            val updatedConcept = draft.concept
+                ?.let { CaptureValidator.sanitizeBoundedText(it, CaptureLimits.CONCEPT_MAX) }
+                ?: current.concept
+            current.copy(
+                amount = sanitizedAmount,
+                dateText = updatedDate,
+                concept = updatedConcept,
                 error = null,
                 invalidDate = false,
                 savedFeedback = false,

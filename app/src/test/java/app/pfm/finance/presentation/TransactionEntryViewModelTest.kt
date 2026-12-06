@@ -1,6 +1,7 @@
 package app.pfm.finance.presentation
 
 import app.pfm.finance.core.util.CaptureIssue
+import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.FakeAccountRepository
 import app.pfm.finance.domain.FakeCategoryRepository
@@ -12,6 +13,7 @@ import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
+import app.pfm.finance.domain.model.ReceiptDraft
 import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
@@ -360,6 +362,42 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         assertEquals(BigDecimal("4700.00"), fixture.accounts.getById(debitId)?.currentBalance)
         assertEquals(1, viewModel.state.value.templates.size)
         assertEquals(recurringTemplate.id, viewModel.state.value.templates.single().id)
+    }
+
+    @Test
+    fun applyScannedDraftPrefillsFormWithoutSaving() = runTest(dispatcher) {
+        val fixture = createFixture()
+        fixture.accounts.save(
+            Account(
+                name = "BBVA Debito",
+                alias = "Nomina",
+                type = AccountType.DEBIT,
+                currency = CurrencyCode.MXN,
+                initialBalance = BigDecimal("1000.00"),
+                currentBalance = BigDecimal("1000.00"),
+            ),
+        )
+        val viewModel = fixture.createViewModel()
+        advanceUntilIdle()
+
+        val longConcept = "A".repeat(CaptureLimits.CONCEPT_MAX + 25)
+        viewModel.applyScannedDraft(
+            ReceiptDraft(
+                amount = BigDecimal("249.90"),
+                date = LocalDate.parse("2026-04-20"),
+                concept = longConcept,
+            ),
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("249.90", state.amount)
+        assertEquals("2026-04-20", state.dateText)
+        assertEquals(CaptureLimits.CONCEPT_MAX, state.concept.length)
+        assertFalse(state.savedFeedback)
+        assertFalse(state.invalidDate)
+        assertNull(state.error)
+        assertTrue(state.transactions.isEmpty())
     }
 
     private fun recordEntry(

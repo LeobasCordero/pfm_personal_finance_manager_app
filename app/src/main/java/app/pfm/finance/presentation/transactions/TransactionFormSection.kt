@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,12 @@ internal fun TransactionFormSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        OutlinedButton(
+            onClick = actions.onScanReceipt,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.scanner_open_button))
+        }
         TransactionTypeSelector(
             selected = state.type,
             onSelect = actions.onTypeChange,
@@ -63,18 +70,7 @@ internal fun TransactionFormSection(
             isError = state.invalidDate,
             onDateChange = actions.onDateChange,
         )
-        AmountField(
-            amount = state.amount,
-            currency = state.currency,
-            issue = null,
-            onAmountChange = actions.onAmountChange,
-        )
-        BoundedTextField(
-            value = state.concept,
-            label = stringResource(R.string.entry_concept),
-            maxLength = CaptureLimits.CONCEPT_MAX,
-            onValueChange = actions.onConceptChange,
-        )
+        TransactionAmountAndConceptBlock(state = state, actions = actions)
         Button(
             onClick = actions.onSaveTransaction,
             enabled = state.hasActiveAccounts,
@@ -84,6 +80,25 @@ internal fun TransactionFormSection(
         }
         TransactionFormFeedback(state = state)
     }
+}
+
+@Composable
+private fun TransactionAmountAndConceptBlock(
+    state: TransactionEntryUiState,
+    actions: TransactionEntryActions,
+) {
+    AmountField(
+        amount = state.amount,
+        currency = state.currency,
+        issue = null,
+        onAmountChange = actions.onAmountChange,
+    )
+    BoundedTextField(
+        value = state.concept,
+        label = stringResource(R.string.entry_concept),
+        maxLength = CaptureLimits.CONCEPT_MAX,
+        onValueChange = actions.onConceptChange,
+    )
 }
 
 @Composable
