@@ -78,6 +78,8 @@ fun OptionsScreen(
             actions = actions,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        OptionsGeminiKeySection()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         OptionsAboutTutorialSection(
             state = state,
             actions = actions,

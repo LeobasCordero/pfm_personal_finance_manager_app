@@ -10,11 +10,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pfm.finance.R
+import app.pfm.finance.presentation.scanner.ReceiptScannerDialog
 import app.pfm.finance.presentation.theme.LedgerSpacing
 
 @Composable
@@ -23,6 +27,8 @@ fun TransactionEntryDestination(
     viewModel: TransactionEntryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showReceiptScanner by rememberSaveable { mutableStateOf(false) }
+
     TransactionEntryScreen(
         state = state,
         actions = TransactionEntryActions(
@@ -35,6 +41,7 @@ fun TransactionEntryDestination(
             onAmountChange = viewModel::onAmountChange,
             onConceptChange = viewModel::onConceptChange,
             onSaveTransaction = viewModel::onSaveTransaction,
+            onScanReceipt = { showReceiptScanner = true },
             onFilterAction = viewModel::onFilterAction,
             onClearFilters = viewModel::onClearFilters,
             templates = TemplateActions(
@@ -49,6 +56,15 @@ fun TransactionEntryDestination(
         ),
         modifier = modifier,
     )
+    if (showReceiptScanner) {
+        ReceiptScannerDialog(
+            onDismiss = { showReceiptScanner = false },
+            onApplyDraft = { draft ->
+                viewModel.applyScannedDraft(draft)
+                showReceiptScanner = false
+            },
+        )
+    }
 }
 
 @Composable

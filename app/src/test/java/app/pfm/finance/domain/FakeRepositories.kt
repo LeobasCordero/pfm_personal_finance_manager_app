@@ -17,7 +17,9 @@ import app.pfm.finance.domain.model.ExchangeRateFetchResult
 import app.pfm.finance.domain.model.ExchangeRateSnapshot
 import app.pfm.finance.domain.model.GoalContribution
 import app.pfm.finance.domain.model.OnlineErrorReason
+import app.pfm.finance.domain.model.ReceiptScanResult
 import app.pfm.finance.domain.model.SavingsGoal
+import app.pfm.finance.domain.model.ScannerErrorReason
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionTemplate
@@ -29,7 +31,9 @@ import app.pfm.finance.domain.repository.DriveBackupRepository
 import app.pfm.finance.domain.repository.DriveSessionRepository
 import app.pfm.finance.domain.repository.EducationalReaderRepository
 import app.pfm.finance.domain.repository.ExchangeRateRepository
+import app.pfm.finance.domain.repository.GeminiKeyRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.ReceiptAnalysisRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
 import app.pfm.finance.domain.repository.TransactionTemplateRepository
@@ -384,5 +388,48 @@ internal class FakeDriveBackupRepository(
     ): DriveDownloadResult {
         downloadedFiles += file
         return downloadResultProvider(file)
+    }
+}
+
+internal class FakeGeminiKeyRepository(
+    initialKey: String? = null,
+) : GeminiKeyRepository {
+    private var apiKey: String? = initialKey
+
+    override suspend fun getApiKey(): String? = apiKey
+
+    override suspend fun saveApiKey(apiKey: String) {
+        this.apiKey = apiKey
+    }
+
+    override suspend fun clearApiKey() {
+        apiKey = null
+    }
+
+    override suspend fun hasApiKey(): Boolean = !apiKey.isNullOrBlank()
+}
+
+internal class FakeReceiptAnalysisRepository(
+    var nextResult: ReceiptScanResult = ReceiptScanResult.Failure(ScannerErrorReason.NETWORK),
+) : ReceiptAnalysisRepository {
+    var callCount: Int = 0
+        private set
+    var lastApiKey: String? = null
+        private set
+    var lastMimeType: String? = null
+        private set
+    var lastByteCount: Int = 0
+        private set
+
+    override suspend fun analyzeReceiptImage(
+        apiKey: String,
+        jpegBytes: ByteArray,
+        mimeType: String,
+    ): ReceiptScanResult {
+        callCount++
+        lastApiKey = apiKey
+        lastMimeType = mimeType
+        lastByteCount = jpegBytes.size
+        return nextResult
     }
 }
