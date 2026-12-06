@@ -90,11 +90,13 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.datetime)
+    implementation(libs.okhttp)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.testng)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.room.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 ksp {

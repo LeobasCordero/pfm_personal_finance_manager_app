@@ -1,5 +1,7 @@
 package app.pfm.finance.di
 
+import app.pfm.finance.worker.ExchangeRateScheduler
+import app.pfm.finance.worker.ExchangeRateWorkScheduler
 import app.pfm.finance.worker.ReminderScheduler
 import app.pfm.finance.worker.ReminderWorkScheduler
 import dagger.Binds
@@ -14,4 +16,8 @@ abstract class WorkerModule {
     @Binds
     @Singleton
     abstract fun bindReminderScheduler(impl: ReminderWorkScheduler): ReminderScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindExchangeRateScheduler(impl: ExchangeRateWorkScheduler): ExchangeRateScheduler
 }

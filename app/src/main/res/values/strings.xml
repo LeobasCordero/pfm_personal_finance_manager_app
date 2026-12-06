@@ -69,7 +69,7 @@
     <string name="strategies_heading">Estrategias financieras</string>
     <string name="strategies_loading">Cargando estrategias…</string>
     <string name="strategies_disclaimer_title">Material educativo</string>
-    <string name="strategies_disclaimer_body">Las estrategias y sugerencias mostradas son material educativo basado en tus datos locales y no constituyen asesoría financiera personalizada.</string>
+    <string name="strategies_disclaimer_body">Las estrategias, sugerencias y lecturas educativas mostradas son material educativo y no constituyen asesoría financiera personalizada.</string>
     <string name="strategies_debt_heading">Priorización de deudas</string>
     <string name="strategies_method_avalanche">Avalancha</string>
     <string name="strategies_method_snowball">Bola de nieve</string>
@@ -90,6 +90,20 @@
     <string name="strategies_top_categories_heading">Principales categorías de gasto</string>
     <string name="strategies_top_categories_empty">No hay gastos registrados en este mes.</string>
     <string name="strategies_category_share">%1$d%%</string>
+    <string name="strategies_reader_heading">Lecturas educativas en línea</string>
+    <string name="strategies_reader_subtitle">Fuentes educativas de una lista cerrada para consulta dentro de la aplicación. Son material educativo y no asesoría financiera personalizada.</string>
+    <string name="strategies_reader_source_meta">%1$s · %2$s</string>
+    <string name="strategies_reader_open">Leer</string>
+    <string name="strategies_reader_loading">Cargando lectura educativa…</string>
+    <string name="strategies_reader_error">No se pudo cargar la lectura. Verifica tu conexión a internet e intenta de nuevo.</string>
+    <string name="strategies_reader_error_not_allowed">Esta fuente no forma parte de la lista educativa permitida.</string>
+    <string name="strategies_reader_empty_excerpt">No se encontró texto legible en esta fuente.</string>
+    <string name="strategies_reader_retry">Reintentar</string>
+    <string name="strategies_reader_close">Cerrar</string>
+    <string name="strategies_reader_source_condusef_budget">Presupuesto personal y educación financiera</string>
+    <string name="strategies_reader_source_banxico_inflation">Inflación y poder adquisitivo</string>
+    <string name="strategies_reader_source_investor_compound">Qué es el interés compuesto</string>
+    <string name="strategies_reader_source_cfpb_debt">Manejo y cobro de deudas</string>
     <string name="entry_heading">Alta de movimiento</string>
     <string name="entry_amount">Monto</string>
     <string name="entry_concept">Concepto</string>
@@ -181,6 +195,12 @@
     <string name="options_theme">Tema</string>
     <string name="options_monthly_income">Ingreso mensual (MXN)</string>
     <string name="options_usd_exchange_rate">Tipo de cambio USD/MXN</string>
+    <string name="options_refresh_rates">Actualizar tipo de cambio</string>
+    <string name="options_refresh_rates_loading">Actualizando…</string>
+    <string name="options_exchange_rates_snapshot">1 MXN = %1$s USD · %2$s JPY · %3$s CAD</string>
+    <string name="options_exchange_rates_date">Cotización Frankfurter: %1$s</string>
+    <string name="options_refresh_rates_success">Tipo de cambio actualizado desde Frankfurter.</string>
+    <string name="options_refresh_rates_error">No se pudo actualizar; se conserva el último tipo de cambio guardado.</string>
     <string name="options_save">Guardar opciones</string>
     <string name="options_saved">Opciones guardadas.</string>
     <string name="options_lead_days">Días de anticipación (0-30)</string>

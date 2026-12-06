@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ fun OptionsScreen(
             onMonthlyIncomeChange = actions.onMonthlyIncomeChange,
             onUsdExchangeRateChange = actions.onUsdExchangeRateChange,
             onSavePreferences = actions.onSavePreferences,
+            onRefreshExchangeRates = actions.onRefreshExchangeRates,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         OptionsReminderBackupSection(
@@ -89,6 +91,7 @@ private fun FinancialPreferencesSection(
     onMonthlyIncomeChange: (String) -> Unit,
     onUsdExchangeRateChange: (String) -> Unit,
     onSavePreferences: () -> Unit,
+    onRefreshExchangeRates: () -> Unit,
 ) {
     DecimalPreferenceField(
         value = state.monthlyIncome,
@@ -99,6 +102,10 @@ private fun FinancialPreferencesSection(
         value = state.usdExchangeRate,
         label = stringResource(R.string.options_usd_exchange_rate),
         onValueChange = onUsdExchangeRateChange,
+    )
+    ExchangeRatesRefreshBlock(
+        state = state,
+        onRefreshExchangeRates = onRefreshExchangeRates,
     )
     Button(
         onClick = onSavePreferences,
@@ -117,6 +124,56 @@ private fun FinancialPreferencesSection(
         Text(
             text = stringResource(R.string.options_saved),
             style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun ExchangeRatesRefreshBlock(
+    state: OptionsUiState,
+    onRefreshExchangeRates: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onRefreshExchangeRates,
+        enabled = !state.isRefreshingRates,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        val labelRes = if (state.isRefreshingRates) {
+            R.string.options_refresh_rates_loading
+        } else {
+            R.string.options_refresh_rates
+        }
+        Text(stringResource(labelRes))
+    }
+    val usd = state.usdPerMxnDisplay
+    val jpy = state.jpyPerMxnDisplay
+    val cad = state.cadPerMxnDisplay
+    if (usd != null && jpy != null && cad != null) {
+        Text(
+            text = stringResource(R.string.options_exchange_rates_snapshot, usd, jpy, cad),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val rateDate = state.exchangeRateDate
+    if (rateDate != null) {
+        Text(
+            text = stringResource(R.string.options_exchange_rates_date, rateDate),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (state.exchangeRateRefreshError != null) {
+        Text(
+            text = stringResource(R.string.options_refresh_rates_error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    } else if (state.exchangeRateRefreshSuccess) {
+        Text(
+            text = stringResource(R.string.options_refresh_rates_success),
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
     }

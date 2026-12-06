@@ -5,7 +5,12 @@ import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryType
+import app.pfm.finance.domain.model.EducationalReadResult
+import app.pfm.finance.domain.model.EducationalSource
+import app.pfm.finance.domain.model.ExchangeRateFetchResult
+import app.pfm.finance.domain.model.ExchangeRateSnapshot
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.OnlineErrorReason
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
@@ -13,6 +18,8 @@ import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.EducationalReaderRepository
+import app.pfm.finance.domain.repository.ExchangeRateRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
@@ -151,6 +158,21 @@ internal class FakePreferencesRepository : PreferencesRepository {
         )
     }
 
+    override suspend fun updateExchangeRateSnapshot(
+        snapshot: ExchangeRateSnapshot,
+        usdToMxnRate: BigDecimal,
+        updatedAt: Instant,
+    ) {
+        state.value = state.value.copy(
+            usdToMxnRate = usdToMxnRate,
+            usdPerMxn = snapshot.usdPerMxn,
+            jpyPerMxn = snapshot.jpyPerMxn,
+            cadPerMxn = snapshot.cadPerMxn,
+            exchangeRateDate = snapshot.date,
+            lastExchangeRateUpdate = updatedAt,
+        )
+    }
+
     override suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey) {
         state.value = state.value.copy(lastReconciledMonth = yearMonth)
     }
@@ -242,5 +264,34 @@ internal class FakeTransactionTemplateRepository : TransactionTemplateRepository
     override suspend fun deactivateTemplate(id: Long) {
         val existing = templates.value[id] ?: return
         templates.value = templates.value + (id to existing.copy(isActive = false))
+    }
+}
+
+internal class FakeExchangeRateRepository(
+    var nextResult: ExchangeRateFetchResult =
+        ExchangeRateFetchResult.Failure(OnlineErrorReason.NETWORK),
+) : ExchangeRateRepository {
+    var fetchCount: Int = 0
+        private set
+
+    override suspend fun fetchLatestRates(): ExchangeRateFetchResult {
+        fetchCount++
+        return nextResult
+    }
+}
+
+internal class FakeEducationalReaderRepository(
+    var nextResult: EducationalReadResult =
+        EducationalReadResult.Failure(OnlineErrorReason.NETWORK),
+) : EducationalReaderRepository {
+    var readCount: Int = 0
+        private set
+    var lastRequestedSource: EducationalSource? = null
+        private set
+
+    override suspend fun readSource(source: EducationalSource): EducationalReadResult {
+        readCount++
+        lastRequestedSource = source
+        return nextResult
     }
 }

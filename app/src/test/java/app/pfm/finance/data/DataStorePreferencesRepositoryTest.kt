@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import app.pfm.finance.data.preferences.AppPreferencesDataStore
 import app.pfm.finance.data.repository.DataStorePreferencesRepository
 import app.pfm.finance.domain.model.AppPreferences
+import app.pfm.finance.domain.model.ExchangeRateSnapshot
+import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -13,6 +15,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import org.testng.annotations.Test
 
 class DataStorePreferencesRepositoryTest {
@@ -80,6 +84,45 @@ class DataStorePreferencesRepositoryTest {
                 forbiddenFragments.any { fragment -> keyName.contains(fragment, ignoreCase = true) }
             },
         )
+    }
+
+    @Test
+    fun updateExchangeRateSnapshotPersistsAllNonSensitiveRateFields() = runTest {
+        val dataStore = InMemoryPreferencesDataStore()
+        val repository = DataStorePreferencesRepository(AppPreferencesDataStore(dataStore))
+        val snapshot = ExchangeRateSnapshot(
+            base = "MXN",
+            date = LocalDate(2026, 12, 6),
+            usdPerMxn = BigDecimal("0.05"),
+            jpyPerMxn = BigDecimal("7.65"),
+            cadPerMxn = BigDecimal("0.068"),
+        )
+        val updatedAt = Instant.parse("2026-12-06T12:00:00Z")
+
+        repository.updateExchangeRateSnapshot(
+            snapshot = snapshot,
+            usdToMxnRate = BigDecimal("20.0000"),
+            updatedAt = updatedAt,
+        )
+
+        val prefs = repository.observePreferences().first()
+        assertEquals(0, BigDecimal("20.0000").compareTo(prefs.usdToMxnRate))
+        assertEquals(0, BigDecimal("0.05").compareTo(prefs.usdPerMxn))
+        assertEquals(0, BigDecimal("7.65").compareTo(prefs.jpyPerMxn))
+        assertEquals(0, BigDecimal("0.068").compareTo(prefs.cadPerMxn))
+        assertEquals(LocalDate(2026, 12, 6), prefs.exchangeRateDate)
+        assertEquals(updatedAt, prefs.lastExchangeRateUpdate)
+
+        val storedKeys = dataStore.data.first().asMap().keys.map { it.name }.toSet()
+        val expectedKeys = setOf(
+            "usd_to_mxn_rate",
+            "usd_per_mxn",
+            "jpy_per_mxn",
+            "cad_per_mxn",
+            "exchange_rate_date",
+            "last_exchange_rate_update_ms",
+        )
+        assertEquals(expectedKeys, storedKeys)
     }
 
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {
