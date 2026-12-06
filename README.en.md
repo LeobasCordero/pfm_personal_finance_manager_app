@@ -4,7 +4,7 @@ Native Android app for recording movements, accounts, and debts. The visible nam
 
 At this stage the app is installed on a test phone or emulator from Android Studio or with `adb`. There is no store listing, publishing signature, or release channel.
 
-![Mark](docs/images/mark.svg)
+![Mark](docs/images/mark.png)
 
 ## Requirements
 

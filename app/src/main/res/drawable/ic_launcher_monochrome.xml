@@ -4,22 +4,35 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer circular ring (safe zone 26..82) -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M52,36h4v36h-4z" />
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="3.2" />
+    <!-- Bills peeking above wallet -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M28,46h52v3h-52z" />
+        android:pathData="M43,42 L59,36 L62,42"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Wallet outline -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M30,49h16l-8,14z" />
+        android:pathData="M40,42 H64 C66.2,42 68,43.8 68,46 V59 C68,61.2 66.2,63 64,63 H40 C37.8,63 36,61.2 36,59 V46 C36,43.8 37.8,42 40,42 Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="2.8"
+        android:strokeLineJoin="round" />
+    <!-- Upward zigzag growth arrow -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M62,49h16l-8,14z" />
+        android:pathData="M37,71 L49,58 L54,63 L70,45"
+        android:strokeColor="#000000"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
     <path
-        android:fillColor="#000000"
-        android:pathData="M36,78h36v2h-36z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M54,28l6,10h-12z" />
+        android:pathData="M63,45 H70 V52"
+        android:strokeColor="#000000"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
