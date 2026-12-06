@@ -8,9 +8,11 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import app.pfm.finance.data.local.dao.AccountDao
 import app.pfm.finance.data.local.dao.CategoryDao
+import app.pfm.finance.data.local.dao.SavingsGoalDao
 import app.pfm.finance.data.local.dao.TransactionDao
 import app.pfm.finance.data.local.database.DefaultCategoriesCallback
 import app.pfm.finance.data.local.database.PfmDatabase
+import app.pfm.finance.data.local.database.PfmDatabaseMigrations
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -32,7 +34,9 @@ object DataModule {
         context,
         PfmDatabase::class.java,
         DATABASE_NAME,
-    ).addCallback(DefaultCategoriesCallback()).build()
+    ).addMigrations(PfmDatabaseMigrations.MIGRATION_1_2)
+        .addCallback(DefaultCategoriesCallback())
+        .build()
 
     @Provides
     fun provideAccountDao(database: PfmDatabase): AccountDao = database.accountDao()
@@ -42,6 +46,9 @@ object DataModule {
 
     @Provides
     fun provideTransactionDao(database: PfmDatabase): TransactionDao = database.transactionDao()
+
+    @Provides
+    fun provideSavingsGoalDao(database: PfmDatabase): SavingsGoalDao = database.savingsGoalDao()
 
     @Provides
     @Singleton

@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import app.pfm.finance.R
 import app.pfm.finance.presentation.accounts.AccountsDestination
 import app.pfm.finance.presentation.dashboard.DashboardDestination
+import app.pfm.finance.presentation.goals.GoalsDestination
 import app.pfm.finance.presentation.navigation.AccountsRoute
 import app.pfm.finance.presentation.navigation.ChartsRoute
 import app.pfm.finance.presentation.navigation.DashboardRoute
@@ -103,7 +104,7 @@ private fun PfmNavHost(
                 StrategiesDestination()
             }
             composable<GoalsRoute> {
-                PendingSection(title = stringResource(R.string.section_goals))
+                GoalsDestination()
             }
             composable<OptionsRoute> {
                 OptionsScreen(
