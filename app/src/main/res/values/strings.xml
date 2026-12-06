@@ -232,4 +232,26 @@
     <string name="goals_contribution_cancel">Cancelar</string>
     <string name="goals_contributions_heading">Historial de abonos</string>
     <string name="goals_contributions_empty">Aún no hay abonos registrados para esta meta.</string>
+    <string name="charts_heading">Gráficos financieros</string>
+    <string name="charts_loading">Cargando gráficos…</string>
+    <string name="charts_range_6_months">6 meses</string>
+    <string name="charts_range_12_months">12 meses</string>
+    <string name="charts_empty_title">Sin datos para graficar</string>
+    <string name="charts_empty_body">Registra saldos en tus cuentas o movimientos de ingreso y gasto para ver tus gráficos financieros aquí.</string>
+    <string name="charts_cash_flow_title">Flujo mensual</string>
+    <string name="charts_cash_flow_note">Ingresos contra gastos operativos en MXN. Los traspasos entre cuentas no se incluyen.</string>
+    <string name="charts_cash_flow_empty">No hay ingresos ni gastos registrados en este periodo.</string>
+    <string name="charts_legend_income">Ingresos</string>
+    <string name="charts_legend_expense">Gastos</string>
+    <string name="charts_balance_debt_title">Liquidez contra deuda</string>
+    <string name="charts_balance_debt_empty">No hay saldos ni deudas activas registradas.</string>
+    <string name="charts_label_liquidity">Liquidez</string>
+    <string name="charts_label_debt">Deuda</string>
+    <string name="charts_summary_liquidity">Liquidez total</string>
+    <string name="charts_summary_debt">Deuda total</string>
+    <string name="charts_summary_net">Balance neto</string>
+    <string name="charts_categories_title">Gastos por categoría</string>
+    <string name="charts_categories_empty">No hay gastos operativos por categoría en este periodo.</string>
+    <string name="charts_uncategorized">Sin categoría</string>
+    <string name="charts_category_percentage">%1$s%%</string>
 </resources>

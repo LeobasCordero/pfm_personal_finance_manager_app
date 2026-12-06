@@ -232,4 +232,26 @@
     <string name="goals_contribution_cancel">Cancel</string>
     <string name="goals_contributions_heading">Contribution history</string>
     <string name="goals_contributions_empty">No contributions recorded for this goal yet.</string>
+    <string name="charts_heading">Financial charts</string>
+    <string name="charts_loading">Loading charts…</string>
+    <string name="charts_range_6_months">6 months</string>
+    <string name="charts_range_12_months">12 months</string>
+    <string name="charts_empty_title">No data to chart</string>
+    <string name="charts_empty_body">Record account balances or operating income and expense movements to see your financial charts here.</string>
+    <string name="charts_cash_flow_title">Monthly cash flow</string>
+    <string name="charts_cash_flow_note">Income versus operating expenses in MXN. Transfers between accounts are excluded.</string>
+    <string name="charts_cash_flow_empty">No income or expenses recorded in this period.</string>
+    <string name="charts_legend_income">Income</string>
+    <string name="charts_legend_expense">Expenses</string>
+    <string name="charts_balance_debt_title">Liquidity versus debt</string>
+    <string name="charts_balance_debt_empty">No active balances or debts recorded.</string>
+    <string name="charts_label_liquidity">Liquidity</string>
+    <string name="charts_label_debt">Debt</string>
+    <string name="charts_summary_liquidity">Total liquidity</string>
+    <string name="charts_summary_debt">Total debt</string>
+    <string name="charts_summary_net">Net balance</string>
+    <string name="charts_categories_title">Expenses by category</string>
+    <string name="charts_categories_empty">No operating expenses by category in this period.</string>
+    <string name="charts_uncategorized">Uncategorized</string>
+    <string name="charts_category_percentage">%1$s%%</string>
 </resources>

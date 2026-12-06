@@ -11,6 +11,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.pfm.finance.R
 import app.pfm.finance.presentation.accounts.AccountsDestination
+import app.pfm.finance.presentation.charts.ChartsDestination
 import app.pfm.finance.presentation.dashboard.DashboardDestination
 import app.pfm.finance.presentation.goals.GoalsDestination
 import app.pfm.finance.presentation.navigation.AccountsRoute
@@ -27,7 +28,6 @@ import app.pfm.finance.presentation.recommendations.StrategiesDestination
 import app.pfm.finance.presentation.reports.ReportsDestination
 import app.pfm.finance.presentation.shell.LedgerScaffold
 import app.pfm.finance.presentation.shell.LedgerSection
-import app.pfm.finance.presentation.shell.PendingSection
 import app.pfm.finance.presentation.theme.ThemeMode
 import app.pfm.finance.presentation.transactions.TransactionEntryDestination
 
@@ -95,7 +95,7 @@ private fun PfmNavHost(
                 AccountsDestination()
             }
             composable<ChartsRoute> {
-                PendingSection(title = stringResource(R.string.section_charts))
+                ChartsDestination()
             }
             composable<ReportsRoute> {
                 ReportsDestination()
