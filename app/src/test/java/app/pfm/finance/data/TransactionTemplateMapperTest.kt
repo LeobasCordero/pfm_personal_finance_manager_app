@@ -19,7 +19,7 @@ class TransactionTemplateMapperTest {
     @Test
     fun transactionRoundTripPreservesAllTransactionKinds() {
         val kinds = listOf(
-            TransactionKind.STANDARD,
+            TransactionKind.PURCHASE,
             TransactionKind.SALE,
             TransactionKind.BONUS,
             TransactionKind.LOAN,
@@ -61,7 +61,7 @@ class TransactionTemplateMapperTest {
         )
 
         val domain = entity.toDomain()
-        assertEquals(TransactionKind.STANDARD, domain.kind)
+        assertEquals(TransactionKind.PURCHASE, domain.kind)
     }
 
     @Test
@@ -70,7 +70,7 @@ class TransactionTemplateMapperTest {
             id = 1L,
             name = "Renta departamento",
             type = TransactionType.EXPENSE,
-            kind = TransactionKind.STANDARD,
+            kind = TransactionKind.PURCHASE,
             frequency = TemplateFrequency.RECURRING,
             accountId = 2L,
             targetAccountId = null,
@@ -84,7 +84,7 @@ class TransactionTemplateMapperTest {
         val entity = template.toEntity(CurrencyCode.MXN)
         assertEquals(1_250_075L, entity.amountMinor)
         assertEquals(TemplateFrequency.RECURRING.name, entity.frequency)
-        assertEquals(TransactionKind.STANDARD.name, entity.kind)
+        assertEquals(TransactionKind.PURCHASE.name, entity.kind)
         assertEquals(1, entity.dayOfMonth)
         assertEquals(template, entity.toDomain(CurrencyCode.MXN))
     }
@@ -95,7 +95,7 @@ class TransactionTemplateMapperTest {
             id = 2L,
             name = "Ahorro en dolares",
             type = TransactionType.TRANSFER,
-            kind = TransactionKind.STANDARD,
+            kind = TransactionKind.PURCHASE,
             frequency = TemplateFrequency.FREQUENT,
             accountId = 3L,
             targetAccountId = 4L,
@@ -168,7 +168,7 @@ class TransactionTemplateMapperTest {
         )
 
         val domain = entity.toDomain(CurrencyCode.MXN)
-        assertEquals(TransactionKind.STANDARD, domain.kind)
+        assertEquals(TransactionKind.PURCHASE, domain.kind)
         assertEquals(TemplateFrequency.ONE_TIME, domain.frequency)
     }
 }

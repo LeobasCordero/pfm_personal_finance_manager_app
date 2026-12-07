@@ -7,6 +7,7 @@ import app.pfm.finance.domain.model.YearMonthKey
 import java.math.BigDecimal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 
 interface PreferencesRepository {
     fun observePreferences(): Flow<AppPreferences>
@@ -17,6 +18,7 @@ interface PreferencesRepository {
         snapshot: ExchangeRateSnapshot,
         usdToMxnRate: BigDecimal,
         updatedAt: Instant,
+        secondaryAttemptDate: LocalDate? = null,
     )
     suspend fun updateLastReconciledMonth(yearMonth: YearMonthKey)
     suspend fun updateReminderSettings(enabled: Boolean, leadDays: Int, hour: Int, minute: Int)

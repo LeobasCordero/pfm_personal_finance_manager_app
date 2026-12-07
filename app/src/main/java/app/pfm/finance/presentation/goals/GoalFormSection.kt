@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -17,12 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.presentation.components.BoundedTextField
-import app.pfm.finance.presentation.components.domainErrorText
+import app.pfm.finance.presentation.components.LedgerDatePickerField
+import app.pfm.finance.presentation.components.currencyLabelRes
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 
@@ -61,15 +64,12 @@ internal fun GoalFormSection(
             currency = state.currency,
             onValueChange = actions.onTargetAmountChange,
         )
-        OutlinedTextField(
-            value = state.targetDateText,
-            onValueChange = actions.onTargetDateChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.goals_target_date)) },
-            singleLine = true,
+        LedgerDatePickerField(
+            dateText = state.targetDateText,
+            label = stringResource(R.string.goals_target_date),
+            onDateSelected = actions.onTargetDateChange,
         )
         GoalFormButtons(state = state, actions = actions)
-        GoalFormFeedback(feedback = state.feedback)
     }
 }
 
@@ -90,7 +90,7 @@ private fun GoalCurrencySelector(
                 FilterChip(
                     selected = currency == selected,
                     onClick = { onSelect(currency) },
-                    label = { Text(stringResource(currency.goalLabelRes())) },
+                    label = { Text(stringResource(currency.currencyLabelRes())) },
                 )
             }
         }
@@ -104,7 +104,7 @@ internal fun GoalAmountInput(
     currency: CurrencyCode,
     onValueChange: (String) -> Unit,
 ) {
-    val currencyLabel = stringResource(currency.goalLabelRes())
+    val currencyLabel = stringResource(currency.currencyLabelRes())
     OutlinedTextField(
         value = value,
         onValueChange = { proposed ->
@@ -115,7 +115,14 @@ internal fun GoalAmountInput(
         },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
-        prefix = { Text(currencyLabel) },
+        prefix = {
+            Text(
+                text = currencyLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (currency.minorUnitScale == 0) {
@@ -162,45 +169,4 @@ private fun GoalFormButtons(
     }
 }
 
-@Composable
-private fun GoalFormFeedback(feedback: GoalsFeedback?) {
-    when (feedback) {
-        null -> Unit
-        GoalsFeedback.GoalSaved -> FeedbackLine(
-            text = stringResource(R.string.goals_saved),
-            isError = false,
-        )
-        GoalsFeedback.GoalDeactivated -> FeedbackLine(
-            text = stringResource(R.string.goals_deactivated),
-            isError = false,
-        )
-        GoalsFeedback.ContributionRecorded -> FeedbackLine(
-            text = stringResource(R.string.goals_contribution_recorded),
-            isError = false,
-        )
-        GoalsFeedback.InvalidDate -> FeedbackLine(
-            text = stringResource(R.string.error_invalid_date),
-            isError = true,
-        )
-        is GoalsFeedback.Error -> FeedbackLine(
-            text = domainErrorText(feedback.error),
-            isError = true,
-        )
-    }
-}
-
-@Composable
-private fun FeedbackLine(text: String, isError: Boolean) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-    )
-}
-
-internal fun CurrencyCode.goalLabelRes(): Int = when (this) {
-    CurrencyCode.MXN -> R.string.currency_mxn
-    CurrencyCode.USD -> R.string.currency_usd
-    CurrencyCode.JPY -> R.string.currency_jpy
-    CurrencyCode.CAD -> R.string.currency_cad
-}
+internal fun CurrencyCode.goalLabelRes(): Int = currencyLabelRes()

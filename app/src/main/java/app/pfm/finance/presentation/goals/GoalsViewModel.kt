@@ -26,6 +26,7 @@ sealed interface GoalsFeedback {
     data object GoalSaved : GoalsFeedback
     data object GoalDeactivated : GoalsFeedback
     data object ContributionRecorded : GoalsFeedback
+    data object ReminderSaved : GoalsFeedback
     data object InvalidDate : GoalsFeedback
     data class Error(val error: DomainError) : GoalsFeedback
 }
@@ -47,6 +48,9 @@ data class GoalsScreenActions(
     val onContributionDateChange: (String) -> Unit,
     val onContributionNoteChange: (String) -> Unit,
     val onSaveContribution: () -> Unit,
+    val onSaveGoalReminder: (SavingsGoal, Boolean, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    val onConsumeFeedback: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 @Immutable
@@ -313,5 +317,41 @@ class GoalsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onSaveGoalReminder(
+        goal: SavingsGoal,
+        enabled: Boolean,
+        dayRaw: String,
+        hourRaw: String,
+        minuteRaw: String,
+    ) {
+        val day = dayRaw.trim().toIntOrNull()
+        val hour = hourRaw.trim().toIntOrNull()
+        val minute = minuteRaw.trim().toIntOrNull()
+        val updated = goal.copy(
+            reminderEnabled = enabled,
+            reminderDayOfMonth = if (enabled) day else goal.reminderDayOfMonth,
+            reminderHour = if (enabled) hour else goal.reminderHour,
+            reminderMinute = if (enabled) minute else goal.reminderMinute,
+        )
+        viewModelScope.launch {
+            when (val result = saveSavingsGoalUseCase(updated)) {
+                is DomainResult.Failure -> _state.update {
+                    it.copy(feedback = GoalsFeedback.Error(result.error))
+                }
+                is DomainResult.Success -> _state.update {
+                    it.copy(feedback = GoalsFeedback.ReminderSaved)
+                }
+            }
+        }
+    }
+
+    fun onConsumeFeedback() {
+        _state.update { it.copy(feedback = null) }
+    }
+
+    fun onDismissError() {
+        _state.update { it.copy(feedback = null) }
     }
 }

@@ -24,4 +24,12 @@ internal object LedgerPalette {
     val carbonInk = Color(0xFF1A2330)
     val carbonMuted = Color(0xFF5C6B78)
     val carbonRule = Color(0xFFC5CED6)
+
+    val lightChargeRed = Color(0xFFC62828)
+    val lightIncomeGreen = Color(0xFF2E7D32)
+    val lightPartialOrange = Color(0xFFEF6C00)
+
+    val darkChargeRed = Color(0xFFEF9A9A)
+    val darkIncomeGreen = Color(0xFF81C784)
+    val darkPartialOrange = Color(0xFFFFB74D)
 }

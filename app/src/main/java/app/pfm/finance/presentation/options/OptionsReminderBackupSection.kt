@@ -12,13 +12,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +59,7 @@ fun OptionsReminderBackupSection(
             enabled = state.lockOnResumeEnabled,
             onToggle = actions.onToggleLockOnResume,
         )
+        LocalDatabaseResetCard(onReset = actions.onResetLocalDatabase)
     }
 }
 
@@ -88,9 +97,11 @@ private fun LocalRemindersCard(
             value = state.leadDays,
             label = stringResource(R.string.options_lead_days),
             onValueChange = { proposed ->
-                val sanitized = CaptureValidator.sanitizeIntegerInput(
-                    proposed,
-                    CaptureLimits.DAY_MAX_DIGITS,
+                val sanitized = CaptureValidator.sanitizeBoundedInteger(
+                    proposed = proposed,
+                    min = CaptureLimits.REMINDER_LEAD_DAYS_MIN,
+                    max = CaptureLimits.REMINDER_LEAD_DAYS_MAX,
+                    maxDigits = CaptureLimits.DAY_MAX_DIGITS,
                 )
                 if (sanitized != null) {
                     actions.onLeadDaysChange(sanitized)
@@ -180,7 +191,7 @@ private fun TimeInputsRow(
             value = hour,
             label = stringResource(R.string.options_reminders_hour),
             onValueChange = { proposed ->
-                val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.HOUR_MAX_DIGITS)
+                val sanitized = sanitizeHourInput(proposed)
                 if (sanitized != null) {
                     onHourChange(sanitized)
                 }
@@ -191,7 +202,7 @@ private fun TimeInputsRow(
             value = minute,
             label = stringResource(R.string.options_reminders_minute),
             onValueChange = { proposed ->
-                val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.MINUTE_MAX_DIGITS)
+                val sanitized = sanitizeMinuteInput(proposed)
                 if (sanitized != null) {
                     onMinuteChange(sanitized)
                 }
@@ -273,6 +284,56 @@ private fun SectionFeedback(
             text = savedMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun LocalDatabaseResetCard(
+    onReset: () -> Unit,
+) {
+    var showConfirmDialog by remember { mutableStateOf(false) }
+
+    OptionsCard(title = stringResource(R.string.options_reset_db_heading)) {
+        Text(
+            text = stringResource(R.string.options_reset_db_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = { showConfirmDialog = true },
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.options_reset_db_button))
+        }
+    }
+
+    if (showConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDialog = false },
+            title = { Text(stringResource(R.string.options_reset_db_confirm_title)) },
+            text = { Text(stringResource(R.string.options_reset_db_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmDialog = false
+                        onReset()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.options_reset_db_confirm_action),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
         )
     }
 }

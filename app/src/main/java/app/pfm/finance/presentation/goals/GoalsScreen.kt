@@ -3,22 +3,33 @@ package app.pfm.finance.presentation.goals
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pfm.finance.R
+import app.pfm.finance.domain.model.GoalProgress
+import app.pfm.finance.presentation.components.ErrorAlertDialog
+import app.pfm.finance.presentation.components.SuccessToastEffect
+import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerSpacing
 
 @Composable
@@ -45,6 +56,9 @@ fun GoalsDestination(
             onContributionDateChange = viewModel::onContributionDateChange,
             onContributionNoteChange = viewModel::onContributionNoteChange,
             onSaveContribution = viewModel::onSaveContribution,
+            onSaveGoalReminder = viewModel::onSaveGoalReminder,
+            onConsumeFeedback = viewModel::onConsumeFeedback,
+            onDismissError = viewModel::onDismissError,
         ),
         modifier = modifier,
     )
@@ -56,25 +70,87 @@ fun GoalsScreen(
     actions: GoalsScreenActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = LedgerSpacing.s16)
-            .padding(bottom = LedgerSpacing.s24),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
-    ) {
-        Text(
-            text = stringResource(R.string.goals_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = LedgerSpacing.s24),
-        )
-        if (state.pendingReminderCount > 0) {
-            GoalsReminderBanner(pendingCount = state.pendingReminderCount)
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var detailGoalId by remember { mutableStateOf<Long?>(null) }
+
+    GoalsFeedbackEffects(feedback = state.feedback, actions = actions)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = {
+                    Text(stringResource(if (state.isEditing) R.string.goals_form_edit else R.string.goals_tab_new))
+                },
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = { Text(stringResource(R.string.goals_tab_list)) },
+            )
         }
-        GoalFormSection(state = state, actions = actions)
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        ActiveGoalsSection(state = state, actions = actions)
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = LedgerSpacing.s16)
+                .padding(bottom = LedgerSpacing.s24),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        ) {
+            Text(
+                text = stringResource(R.string.goals_heading),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = LedgerSpacing.s16),
+            )
+            if (state.pendingReminderCount > 0) {
+                GoalsReminderBanner(pendingCount = state.pendingReminderCount)
+            }
+            if (selectedTab == 0) {
+                GoalFormSection(state = state, actions = actions)
+            } else {
+                ActiveGoalsSection(
+                    state = state,
+                    actions = actions.copy(
+                        onStartEditGoal = { goal ->
+                            actions.onStartEditGoal(goal)
+                            selectedTab = 0
+                        },
+                    ),
+                    onOpenDetail = { progress -> detailGoalId = progress.goal.id },
+                )
+            }
+        }
     }
+
+    val selectedProgress = detailGoalId?.let { id -> state.goals.firstOrNull { it.goal.id == id } }
+    if (selectedProgress != null) {
+        GoalDetailDialog(
+            progress = selectedProgress,
+            onDismiss = { detailGoalId = null },
+            onSaveReminder = actions.onSaveGoalReminder,
+        )
+    }
+}
+
+@Composable
+private fun GoalsFeedbackEffects(
+    feedback: GoalsFeedback?,
+    actions: GoalsScreenActions,
+) {
+    val successMessage = when (feedback) {
+        GoalsFeedback.GoalSaved -> stringResource(R.string.goals_saved)
+        GoalsFeedback.GoalDeactivated -> stringResource(R.string.goals_deactivated)
+        GoalsFeedback.ContributionRecorded -> stringResource(R.string.goals_contribution_recorded)
+        GoalsFeedback.ReminderSaved -> stringResource(R.string.goals_reminder_saved)
+        else -> null
+    }
+    val errorMessage = when (feedback) {
+        GoalsFeedback.InvalidDate -> stringResource(R.string.error_invalid_date)
+        is GoalsFeedback.Error -> domainErrorText(feedback.error)
+        else -> null
+    }
+    SuccessToastEffect(message = successMessage, onConsumed = actions.onConsumeFeedback)
+    ErrorAlertDialog(message = errorMessage, onDismiss = actions.onDismissError)
 }
 
 @Composable
@@ -106,6 +182,7 @@ private fun GoalsReminderBanner(pendingCount: Int) {
 private fun ActiveGoalsSection(
     state: GoalsUiState,
     actions: GoalsScreenActions,
+    onOpenDetail: (GoalProgress) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16)) {
         Text(
@@ -128,6 +205,7 @@ private fun ActiveGoalsSection(
                     progress = progress,
                     state = state,
                     actions = actions,
+                    onOpenDetail = { onOpenDetail(progress) },
                 )
             }
         }

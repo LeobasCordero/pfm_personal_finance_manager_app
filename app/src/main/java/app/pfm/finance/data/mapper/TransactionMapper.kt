@@ -6,6 +6,7 @@ import app.pfm.finance.data.local.entity.TransactionEntity
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.domain.model.TransferLeg
 import kotlinx.datetime.LocalDate
 
 fun Transaction.toEntity(currency: CurrencyCode): TransactionEntity = TransactionEntity(
@@ -19,12 +20,15 @@ fun Transaction.toEntity(currency: CurrencyCode): TransactionEntity = Transactio
     currency = currency.name,
     type = type.name,
     kind = kind.name,
+    transferLeg = transferLeg?.name,
+    transferGroupId = transferGroupId,
+    goalId = goalId,
 )
 
 fun TransactionEntity.toDomain(): Transaction {
     val currencyCode = CurrencyCode.valueOf(currency)
-    val parsedKind = runCatching { TransactionKind.valueOf(kind) }
-        .getOrDefault(TransactionKind.STANDARD)
+    val parsedKind = TransactionKind.fromPersisted(kind)
+    val parsedLeg = transferLeg?.let { raw -> runCatching { TransferLeg.valueOf(raw) }.getOrNull() }
     return Transaction(
         id = id,
         date = LocalDate.fromEpochDays(dateEpochDay.toInt()),
@@ -35,5 +39,8 @@ fun TransactionEntity.toDomain(): Transaction {
         amount = MoneyConverter.fromMinorUnits(amountMinor, currencyCode),
         type = TransactionType.valueOf(type),
         kind = parsedKind,
+        transferLeg = parsedLeg,
+        transferGroupId = transferGroupId,
+        goalId = goalId,
     )
 }

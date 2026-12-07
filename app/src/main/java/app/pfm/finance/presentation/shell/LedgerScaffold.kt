@@ -11,21 +11,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.pfm.finance.R
 import app.pfm.finance.presentation.theme.LedgerSpacing
@@ -38,6 +44,7 @@ fun LedgerScaffold(
     sections: List<LedgerSection>,
     onSection: (LedgerSection) -> Unit,
     modifier: Modifier = Modifier,
+    currentRoute: Any? = null,
     content: @Composable () -> Unit,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -48,6 +55,7 @@ fun LedgerScaffold(
         drawerContent = {
             IndexDrawer(
                 sections = sections,
+                currentRoute = currentRoute,
                 onSection = { section ->
                     scope.launch { drawerState.close() }
                     onSection(section)
@@ -60,12 +68,26 @@ fun LedgerScaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     title = {
                         Text(text = title, style = MaterialTheme.typography.titleLarge)
                     },
                     navigationIcon = {
-                        TextButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Text(stringResource(R.string.open_index))
+                        IconButton(
+                            onClick = { scope.launch { drawerState.open() } },
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                            modifier = Modifier.padding(start = LedgerSpacing.s8),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_menu_24),
+                                contentDescription = stringResource(R.string.open_index),
+                            )
                         }
                     },
                 )
@@ -86,6 +108,7 @@ fun LedgerScaffold(
 @Composable
 private fun IndexDrawer(
     sections: List<LedgerSection>,
+    currentRoute: Any?,
     onSection: (LedgerSection) -> Unit,
 ) {
     ModalDrawerSheet(
@@ -95,25 +118,36 @@ private fun IndexDrawer(
         Text(
             text = stringResource(R.string.index_title),
             style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(
                 horizontal = LedgerSpacing.s16,
                 vertical = LedgerSpacing.s24,
             ),
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         sections.forEach { section ->
-            TextButton(
+            val selected = currentRoute != null && currentRoute == section.route
+            NavigationDrawerItem(
+                label = {
+                    Text(
+                        text = stringResource(section.labelRes),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                selected = selected,
                 onClick = { onSection(section) },
+                shape = RectangleShape,
+                colors = NavigationDrawerItemDefaults.colors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    unselectedContainerColor = MaterialTheme.colorScheme.background,
+                    unselectedTextColor = MaterialTheme.colorScheme.onBackground,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = LedgerSpacing.s48),
-            ) {
-                Text(
-                    text = stringResource(section.labelRes),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

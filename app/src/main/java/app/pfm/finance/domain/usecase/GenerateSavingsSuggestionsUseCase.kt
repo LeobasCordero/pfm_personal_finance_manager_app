@@ -64,7 +64,6 @@ class GenerateSavingsSuggestionsUseCase @Inject constructor(
         monthTransactions: List<Transaction>,
         preferences: AppPreferences,
     ): SavingsSuggestionSummary {
-        val usdRate = preferences.usdToMxnRate
         val accountsById = activeAccounts.associateBy { it.id }
         val categoryNames = categories.associate { it.id to it.name }
 
@@ -73,14 +72,14 @@ class GenerateSavingsSuggestionsUseCase @Inject constructor(
         for (transaction in monthTransactions) {
             if (transaction.type == TransactionType.EXPENSE) {
                 val currency = accountsById[transaction.accountId]?.currency ?: CurrencyCode.MXN
-                val amountMxn = toMxn(transaction.amount, currency, usdRate)
+                val amountMxn = convertToMxn(transaction.amount, currency, preferences)
                 monthlyExpenses = monthlyExpenses.add(amountMxn)
                 val previous = expensesByCategory[transaction.categoryId] ?: ZERO_MXN
                 expensesByCategory[transaction.categoryId] = previous.add(amountMxn)
             }
         }
 
-        val totalMinimumPayments = sumMinimumPayments(activeAccounts, usdRate)
+        val totalMinimumPayments = sumMinimumPayments(activeAccounts, preferences)
         val monthlyIncome = preferences.monthlyIncome.setScale(MXN_SCALE, RoundingMode.HALF_UP)
         val scaledExpenses = monthlyExpenses.setScale(MXN_SCALE, RoundingMode.HALF_UP)
         val viableSavings = monthlyIncome
@@ -108,13 +107,13 @@ class GenerateSavingsSuggestionsUseCase @Inject constructor(
 
     private fun sumMinimumPayments(
         activeAccounts: List<Account>,
-        usdRate: BigDecimal,
+        preferences: AppPreferences,
     ): BigDecimal {
         var total = ZERO_MXN
         for (account in activeAccounts) {
             val minPayment = account.minimumMonthlyPayment
             if (account.type.isLiability && account.currentDebt > BigDecimal.ZERO && minPayment != null) {
-                total = total.add(toMxn(minPayment, account.currency, usdRate))
+                total = total.add(convertToMxn(minPayment, account.currency, preferences))
             }
         }
         return total.setScale(MXN_SCALE, RoundingMode.HALF_UP)
@@ -148,15 +147,6 @@ class GenerateSavingsSuggestionsUseCase @Inject constructor(
                 sharePercent = sharePercent,
             )
         }
-
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdExchangeRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdExchangeRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
-    }
 
     private companion object {
         const val MAX_PERCENT = 100

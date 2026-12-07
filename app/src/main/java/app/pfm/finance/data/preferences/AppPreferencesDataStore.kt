@@ -38,7 +38,10 @@ class AppPreferencesDataStore @Inject constructor(
             val usdPerMxn = parseBigDecimal(preferences[KEY_USD_PER_MXN])
             val jpyPerMxn = parseBigDecimal(preferences[KEY_JPY_PER_MXN])
             val cadPerMxn = parseBigDecimal(preferences[KEY_CAD_PER_MXN])
+            val hkdPerMxn = parseBigDecimal(preferences[KEY_HKD_PER_MXN])
+            val sgdPerMxn = parseBigDecimal(preferences[KEY_SGD_PER_MXN])
             val exchangeRateDate = parseLocalDate(preferences[KEY_EXCHANGE_RATE_DATE])
+            val secondaryAttemptDate = parseLocalDate(preferences[KEY_SECONDARY_RATES_ATTEMPT_DATE])
             val lastExchangeRateUpdate = preferences[KEY_LAST_EXCHANGE_RATE_UPDATE_MS]
                 ?.let { millis -> Instant.fromEpochMilliseconds(millis) }
             val lastReconciledMonth = parseYearMonth(
@@ -52,7 +55,10 @@ class AppPreferencesDataStore @Inject constructor(
                 usdPerMxn = usdPerMxn,
                 jpyPerMxn = jpyPerMxn,
                 cadPerMxn = cadPerMxn,
+                hkdPerMxn = hkdPerMxn,
+                sgdPerMxn = sgdPerMxn,
                 exchangeRateDate = exchangeRateDate,
+                secondaryRatesLastAttemptDate = secondaryAttemptDate,
                 lastExchangeRateUpdate = lastExchangeRateUpdate,
                 lastReconciledMonth = lastReconciledMonth,
             ).withReminderAndBackupPreferences(preferences)
@@ -81,13 +87,19 @@ class AppPreferencesDataStore @Inject constructor(
         snapshot: ExchangeRateSnapshot,
         usdToMxnRate: BigDecimal,
         updatedAt: Instant,
+        secondaryAttemptDate: LocalDate? = null,
     ) {
         dataStore.edit { preferences ->
             preferences[KEY_USD_TO_MXN_RATE] = usdToMxnRate.toPlainString()
             preferences[KEY_USD_PER_MXN] = snapshot.usdPerMxn.toPlainString()
-            preferences[KEY_JPY_PER_MXN] = snapshot.jpyPerMxn.toPlainString()
-            preferences[KEY_CAD_PER_MXN] = snapshot.cadPerMxn.toPlainString()
+            snapshot.jpyPerMxn?.let { preferences[KEY_JPY_PER_MXN] = it.toPlainString() }
+            snapshot.cadPerMxn?.let { preferences[KEY_CAD_PER_MXN] = it.toPlainString() }
+            snapshot.hkdPerMxn?.let { preferences[KEY_HKD_PER_MXN] = it.toPlainString() }
+            snapshot.sgdPerMxn?.let { preferences[KEY_SGD_PER_MXN] = it.toPlainString() }
             preferences[KEY_EXCHANGE_RATE_DATE] = snapshot.date.toString()
+            if (secondaryAttemptDate != null) {
+                preferences[KEY_SECONDARY_RATES_ATTEMPT_DATE] = secondaryAttemptDate.toString()
+            }
             preferences[KEY_LAST_EXCHANGE_RATE_UPDATE_MS] = updatedAt.toEpochMilliseconds()
         }
     }
@@ -139,7 +151,14 @@ class AppPreferencesDataStore @Inject constructor(
             setOrRemove(preferences, KEY_USD_PER_MXN, prefs.usdPerMxn?.toPlainString())
             setOrRemove(preferences, KEY_JPY_PER_MXN, prefs.jpyPerMxn?.toPlainString())
             setOrRemove(preferences, KEY_CAD_PER_MXN, prefs.cadPerMxn?.toPlainString())
+            setOrRemove(preferences, KEY_HKD_PER_MXN, prefs.hkdPerMxn?.toPlainString())
+            setOrRemove(preferences, KEY_SGD_PER_MXN, prefs.sgdPerMxn?.toPlainString())
             setOrRemove(preferences, KEY_EXCHANGE_RATE_DATE, prefs.exchangeRateDate?.toString())
+            setOrRemove(
+                preferences,
+                KEY_SECONDARY_RATES_ATTEMPT_DATE,
+                prefs.secondaryRatesLastAttemptDate?.toString(),
+            )
             setOrRemove(
                 preferences,
                 KEY_LAST_EXCHANGE_RATE_UPDATE_MS,
@@ -165,7 +184,10 @@ class AppPreferencesDataStore @Inject constructor(
         private val KEY_USD_PER_MXN = stringPreferencesKey("usd_per_mxn")
         private val KEY_JPY_PER_MXN = stringPreferencesKey("jpy_per_mxn")
         private val KEY_CAD_PER_MXN = stringPreferencesKey("cad_per_mxn")
+        private val KEY_HKD_PER_MXN = stringPreferencesKey("hkd_per_mxn")
+        private val KEY_SGD_PER_MXN = stringPreferencesKey("sgd_per_mxn")
         private val KEY_EXCHANGE_RATE_DATE = stringPreferencesKey("exchange_rate_date")
+        private val KEY_SECONDARY_RATES_ATTEMPT_DATE = stringPreferencesKey("secondary_rates_attempt_date")
         private val KEY_LAST_EXCHANGE_RATE_UPDATE_MS = longPreferencesKey("last_exchange_rate_update_ms")
         private val KEY_LAST_RECONCILED_YEAR = intPreferencesKey("last_reconciled_year")
         private val KEY_LAST_RECONCILED_MONTH = intPreferencesKey("last_reconciled_month")

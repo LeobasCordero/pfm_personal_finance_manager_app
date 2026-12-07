@@ -123,10 +123,13 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         val state = viewModel.state.value
         assertTrue(state.savedFeedback)
         assertNull(state.error)
-        val saved = state.transactions.single()
-        assertEquals(TransactionType.TRANSFER, saved.type)
-        assertEquals(sourceId, saved.accountId)
-        assertEquals(targetId, saved.targetAccountId)
+        assertEquals(2, state.transactions.size)
+        val outflow = state.transactions.first { it.accountId == sourceId }
+        val inflow = state.transactions.first { it.accountId == targetId }
+        assertEquals(TransactionType.TRANSFER, outflow.type)
+        assertEquals(targetId, outflow.targetAccountId)
+        assertEquals(TransactionType.TRANSFER, inflow.type)
+        assertEquals(sourceId, inflow.targetAccountId)
         assertEquals(BigDecimal("4000.00"), fixture.accounts.getById(sourceId)?.currentBalance)
         assertEquals(BigDecimal("1200.00"), fixture.accounts.getById(targetId)?.currentBalance)
     }
@@ -260,8 +263,9 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         advanceUntilIdle()
 
         assertEquals(TransactionType.EXPENSE, viewModel.state.value.type)
-        assertEquals(TransactionKind.STANDARD, viewModel.state.value.selectedKind)
+        assertEquals(TransactionKind.PURCHASE, viewModel.state.value.selectedKind)
 
+        viewModel.onTypeChange(TransactionType.INCOME)
         viewModel.onKindChange(TransactionKind.LOAN)
         assertEquals(TransactionType.INCOME, viewModel.state.value.type)
         assertEquals(TransactionKind.LOAN, viewModel.state.value.selectedKind)
@@ -292,8 +296,9 @@ class TransactionEntryViewModelTest : MainDispatcherRule() {
         )
         assertEquals(BigDecimal("4500.00"), fixture.accounts.getById(debitId)?.currentBalance)
 
-        viewModel.onTypeChange(TransactionType.EXPENSE)
-        assertEquals(TransactionKind.STANDARD, viewModel.state.value.selectedKind)
+        viewModel.onResetForm()
+        assertEquals(TransactionType.EXPENSE, viewModel.state.value.type)
+        assertEquals(TransactionKind.PURCHASE, viewModel.state.value.selectedKind)
     }
 
     @Test

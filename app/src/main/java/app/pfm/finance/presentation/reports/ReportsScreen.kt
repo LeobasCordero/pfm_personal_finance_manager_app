@@ -6,19 +6,24 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +33,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pfm.finance.R
 import app.pfm.finance.domain.model.ReportPeriod
+import app.pfm.finance.presentation.components.ErrorAlertDialog
+import app.pfm.finance.presentation.components.SuccessToastEffect
 import app.pfm.finance.presentation.reports.export.ReportExportFormat
 import app.pfm.finance.presentation.reports.export.ReportExportLabels
 import app.pfm.finance.presentation.theme.LedgerSpacing
@@ -97,48 +104,108 @@ fun ReportsScreen(
     onRequestExport: (ReportExportFormat) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = LedgerSpacing.s16)
-            .padding(bottom = LedgerSpacing.s24),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
-    ) {
-        Text(
-            text = stringResource(R.string.reports_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = LedgerSpacing.s24),
-        )
-        PeriodModeSelector(
-            period = state.period,
-            onSelectMonthly = onSelectMonthly,
-            onSelectAnnual = onSelectAnnual,
-        )
-        PeriodNavigatorRow(
-            period = state.period,
-            onPreviousPeriod = onPreviousPeriod,
-            onNextPeriod = onNextPeriod,
-        )
-        ReportExportCard(
-            isExporting = state.isExporting,
-            canExport = state.report != null,
-            exportFeedback = state.exportFeedback,
-            onRequestExport = onRequestExport,
-        )
-        val report = state.report
-        if (state.isLoading || report == null) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    ReportsFeedbackEffects(exportFeedback = state.exportFeedback)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        ReportsTabBar(selectedTab = selectedTab, onSelectTab = { selectedTab = it })
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = LedgerSpacing.s16)
+                .padding(bottom = LedgerSpacing.s24),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        ) {
             Text(
-                text = stringResource(R.string.reports_loading),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.reports_heading),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = LedgerSpacing.s16),
             )
-        } else {
-            ReportSummarySection(report = report)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            ReportCategoriesSection(categories = report.expenseByCategory)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            ReportMovementsSection(movements = report.movements)
+            PeriodModeSelector(
+                period = state.period,
+                onSelectMonthly = onSelectMonthly,
+                onSelectAnnual = onSelectAnnual,
+            )
+            PeriodNavigatorRow(
+                period = state.period,
+                onPreviousPeriod = onPreviousPeriod,
+                onNextPeriod = onNextPeriod,
+            )
+            ReportsTabBody(
+                selectedTab = selectedTab,
+                state = state,
+                onRequestExport = onRequestExport,
+            )
         }
+    }
+}
+
+@Composable
+private fun ReportsFeedbackEffects(exportFeedback: ReportExportFeedback?) {
+    var dismissedError by rememberSaveable(exportFeedback) { mutableIntStateOf(0) }
+    val successToast = exportFeedback
+        ?.takeIf { it != ReportExportFeedback.EXPORT_FAILED }
+        ?.let { stringResource(it.messageRes()) }
+    val errorAlert = if (exportFeedback == ReportExportFeedback.EXPORT_FAILED && dismissedError == 0) {
+        stringResource(R.string.reports_export_error)
+    } else {
+        null
+    }
+    SuccessToastEffect(message = successToast)
+    ErrorAlertDialog(message = errorAlert, onDismiss = { dismissedError = 1 })
+}
+
+@Composable
+private fun ReportsTabBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    PrimaryTabRow(selectedTabIndex = selectedTab) {
+        Tab(
+            selected = selectedTab == 0,
+            onClick = { onSelectTab(0) },
+            text = { Text(stringResource(R.string.reports_tab_summary)) },
+        )
+        Tab(
+            selected = selectedTab == 1,
+            onClick = { onSelectTab(1) },
+            text = { Text(stringResource(R.string.reports_tab_categories)) },
+        )
+        Tab(
+            selected = selectedTab == 2,
+            onClick = { onSelectTab(2) },
+            text = { Text(stringResource(R.string.reports_tab_movements)) },
+        )
+    }
+}
+
+@Composable
+private fun ReportsTabBody(
+    selectedTab: Int,
+    state: ReportsUiState,
+    onRequestExport: (ReportExportFormat) -> Unit,
+) {
+    val report = state.report
+    if (state.isLoading || report == null) {
+        Text(
+            text = stringResource(R.string.reports_loading),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    when (selectedTab) {
+        0 -> {
+            ReportExportCard(
+                isExporting = state.isExporting,
+                canExport = true,
+                exportFeedback = state.exportFeedback,
+                onRequestExport = onRequestExport,
+            )
+            ReportSummarySection(report = report)
+        }
+        1 -> ReportCategoriesSection(categories = report.expenseByCategory)
+        else -> ReportMovementsSection(movements = report.movements)
     }
 }
 

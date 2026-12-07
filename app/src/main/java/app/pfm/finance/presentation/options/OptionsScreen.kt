@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,8 +19,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +36,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.presentation.components.ErrorAlertDialog
+import app.pfm.finance.presentation.components.SuccessToastEffect
 import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerPalette
 import app.pfm.finance.presentation.theme.LedgerSpacing
@@ -41,50 +50,115 @@ fun OptionsScreen(
     actions: OptionsActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = LedgerSpacing.s16)
-            .padding(bottom = LedgerSpacing.s24),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
-    ) {
-        Text(
-            text = stringResource(R.string.options_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = LedgerSpacing.s24),
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    OptionsFeedbackEffects(state = state, actions = actions)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        OptionsTabBar(selectedTab = selectedTab, onSelectTab = { selectedTab = it })
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = LedgerSpacing.s16)
+                .padding(bottom = LedgerSpacing.s24),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        ) {
+            Text(
+                text = stringResource(R.string.options_heading),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = LedgerSpacing.s16),
+            )
+            OptionsTabContent(selectedTab = selectedTab, state = state, actions = actions)
+        }
+    }
+}
+
+@Composable
+private fun OptionsFeedbackEffects(
+    state: OptionsUiState,
+    actions: OptionsActions,
+) {
+    val successToast = when {
+        state.preferencesSaved -> stringResource(R.string.options_saved)
+        state.exchangeRateRefreshSuccess -> stringResource(R.string.options_refresh_rates_success)
+        state.reminderSaved -> stringResource(R.string.options_reminders_saved)
+        state.backupSaved -> stringResource(R.string.options_backup_saved)
+        state.databaseResetSuccess -> stringResource(R.string.options_reset_db_success)
+        else -> null
+    }
+    val errorAlert = when {
+        state.preferencesError != null -> domainErrorText(state.preferencesError)
+        state.exchangeRateRefreshError != null -> stringResource(R.string.options_refresh_rates_error)
+        state.reminderError != null -> domainErrorText(state.reminderError)
+        state.backupError != null -> domainErrorText(state.backupError)
+        else -> null
+    }
+    SuccessToastEffect(message = successToast, onConsumed = actions.onConsumeFeedback)
+    ErrorAlertDialog(message = errorAlert, onDismiss = actions.onDismissError)
+}
+
+@Composable
+private fun OptionsTabBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    PrimaryScrollableTabRow(selectedTabIndex = selectedTab) {
+        Tab(
+            selected = selectedTab == 0,
+            onClick = { onSelectTab(0) },
+            text = { Text(stringResource(R.string.options_tab_general)) },
         )
-        Text(
-            text = stringResource(R.string.options_theme),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Tab(
+            selected = selectedTab == 1,
+            onClick = { onSelectTab(1) },
+            text = { Text(stringResource(R.string.options_tab_reminders_backup)) },
         )
-        ThemeMode.entries.forEach { mode ->
-            ThemeChoice(
-                mode = mode,
-                selected = mode == state.theme,
-                onSelect = { actions.onThemeChange(mode) },
+        Tab(
+            selected = selectedTab == 2,
+            onClick = { onSelectTab(2) },
+            text = { Text(stringResource(R.string.options_tab_integrations)) },
+        )
+        Tab(
+            selected = selectedTab == 3,
+            onClick = { onSelectTab(3) },
+            text = { Text(stringResource(R.string.options_tab_about)) },
+        )
+    }
+}
+
+@Composable
+private fun OptionsTabContent(
+    selectedTab: Int,
+    state: OptionsUiState,
+    actions: OptionsActions,
+) {
+    when (selectedTab) {
+        0 -> {
+            Text(
+                text = stringResource(R.string.options_theme),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ThemeMode.entries.forEach { mode ->
+                ThemeChoice(
+                    mode = mode,
+                    selected = mode == state.theme,
+                    onSelect = { actions.onThemeChange(mode) },
+                )
+            }
+            FinancialPreferencesSection(
+                state = state,
+                onMonthlyIncomeChange = actions.onMonthlyIncomeChange,
+                onUsdExchangeRateChange = actions.onUsdExchangeRateChange,
+                onSavePreferences = actions.onSavePreferences,
+                onRefreshExchangeRates = actions.onRefreshExchangeRates,
             )
         }
-        FinancialPreferencesSection(
-            state = state,
-            onMonthlyIncomeChange = actions.onMonthlyIncomeChange,
-            onUsdExchangeRateChange = actions.onUsdExchangeRateChange,
-            onSavePreferences = actions.onSavePreferences,
-            onRefreshExchangeRates = actions.onRefreshExchangeRates,
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        OptionsReminderBackupSection(
-            state = state,
-            actions = actions,
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        OptionsGeminiKeySection()
-        OptionsMcpSection()
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        OptionsAboutTutorialSection(
-            state = state,
-            actions = actions,
-        )
+        1 -> OptionsReminderBackupSection(state = state, actions = actions)
+        2 -> {
+            OptionsGeminiKeySection()
+            OptionsMcpSection()
+        }
+        else -> OptionsAboutTutorialSection(state = state, actions = actions)
     }
 }
 
@@ -152,9 +226,18 @@ private fun ExchangeRatesRefreshBlock(
     val usd = state.usdPerMxnDisplay
     val jpy = state.jpyPerMxnDisplay
     val cad = state.cadPerMxnDisplay
-    if (usd != null && jpy != null && cad != null) {
+    val hkd = state.hkdPerMxnDisplay
+    val sgd = state.sgdPerMxnDisplay
+    if (usd != null) {
+        val parts = buildList {
+            add("USD $usd")
+            jpy?.let { add("JPY $it") }
+            cad?.let { add("CAD $it") }
+            hkd?.let { add("HKD $it") }
+            sgd?.let { add("SGD $it") }
+        }.joinToString(" · ")
         Text(
-            text = stringResource(R.string.options_exchange_rates_snapshot, usd, jpy, cad),
+            text = stringResource(R.string.options_exchange_rates_summary, parts),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -25,3 +25,6 @@ data object GoalsRoute
 
 @Serializable
 data object OptionsRoute
+
+@Serializable
+data object GlossaryRoute

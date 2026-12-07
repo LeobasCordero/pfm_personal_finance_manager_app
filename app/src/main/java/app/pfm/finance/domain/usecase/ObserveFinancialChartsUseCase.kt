@@ -83,9 +83,8 @@ class ObserveFinancialChartsUseCase @Inject constructor(
         categories: List<Category>,
         preferences: AppPreferences,
     ): FinancialChartsData {
-        val usdRate = preferences.usdToMxnRate
         val activeAccounts = allAccounts.filter { it.isActive }
-        val balanceVsDebt = computeBalanceVsDebt(activeAccounts, usdRate)
+        val balanceVsDebt = computeBalanceVsDebt(activeAccounts, preferences)
 
         val accountsById = allAccounts.associateBy { it.id }
         val categoryNames = categories.associate { it.id to it.name }
@@ -93,7 +92,7 @@ class ObserveFinancialChartsUseCase @Inject constructor(
             months = months,
             transactions = transactions,
             accountsById = accountsById,
-            usdRate = usdRate,
+            preferences = preferences,
         )
 
         val monthlyCashFlow = months.map { month ->
@@ -132,7 +131,7 @@ class ObserveFinancialChartsUseCase @Inject constructor(
 
     private fun computeBalanceVsDebt(
         activeAccounts: List<Account>,
-        usdRate: BigDecimal,
+        preferences: AppPreferences,
     ): BalanceVsDebtPoint {
         var totalLiquidity = ZERO_MXN
         var totalDebt = ZERO_MXN
@@ -142,14 +141,14 @@ class ObserveFinancialChartsUseCase @Inject constructor(
                 AccountType.CASH,
                 AccountType.INVESTMENT,
                 -> totalLiquidity = totalLiquidity.add(
-                    toMxn(account.currentBalance, account.currency, usdRate),
+                    convertToMxn(account.currentBalance, account.currency, preferences),
                 )
 
                 AccountType.CREDIT_CARD,
                 AccountType.LOAN,
                 AccountType.MORTGAGE,
                 -> totalDebt = totalDebt.add(
-                    toMxn(account.currentDebt, account.currency, usdRate),
+                    convertToMxn(account.currentDebt, account.currency, preferences),
                 )
             }
         }
@@ -167,7 +166,7 @@ class ObserveFinancialChartsUseCase @Inject constructor(
         months: List<YearMonthKey>,
         transactions: List<Transaction>,
         accountsById: Map<Long, Account>,
-        usdRate: BigDecimal,
+        preferences: AppPreferences,
     ): TransactionAggregation {
         val monthSet = months.toSet()
         val incomeByMonth = months.associateWith { ZERO_MXN }.toMutableMap()
@@ -183,7 +182,7 @@ class ObserveFinancialChartsUseCase @Inject constructor(
             if (monthKey !in monthSet) continue
 
             val currency = accountsById[transaction.accountId]?.currency ?: CurrencyCode.MXN
-            val amountMxn = toMxn(transaction.amount, currency, usdRate)
+            val amountMxn = convertToMxn(transaction.amount, currency, preferences)
 
             when (transaction.type) {
                 TransactionType.INCOME -> {
@@ -239,15 +238,6 @@ class ObserveFinancialChartsUseCase @Inject constructor(
                 percentage = percentage,
             )
         }
-
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdExchangeRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdExchangeRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
-    }
 
     private data class TransactionAggregation(
         val incomeByMonth: Map<YearMonthKey, BigDecimal>,

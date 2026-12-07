@@ -2,6 +2,7 @@ package app.pfm.finance.data.local.database
 
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.pfm.finance.data.local.entity.CategoryEntity
 import app.pfm.finance.domain.model.CategoryType
 
 class DefaultCategoriesCallback : RoomDatabase.Callback() {
@@ -39,5 +40,14 @@ class DefaultCategoriesCallback : RoomDatabase.Callback() {
             SeedCategory("Bonos", "card_giftcard", CategoryType.INCOME),
             SeedCategory("Otros ingresos", "account_balance_wallet", CategoryType.INCOME),
         )
+
+        fun defaultCategoryEntities(): List<CategoryEntity> = DEFAULT_CATEGORIES.map { seed ->
+            CategoryEntity(
+                name = seed.name,
+                iconName = seed.iconName,
+                type = seed.type.name,
+                isActive = true,
+            )
+        }
     }
 }

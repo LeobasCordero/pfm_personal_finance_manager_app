@@ -24,8 +24,7 @@ fun TransactionTemplate.toEntity(currency: CurrencyCode): TransactionTemplateEnt
 )
 
 fun TransactionTemplateEntity.toDomain(currency: CurrencyCode): TransactionTemplate {
-    val parsedKind = runCatching { TransactionKind.valueOf(kind) }
-        .getOrDefault(TransactionKind.STANDARD)
+    val parsedKind = TransactionKind.fromPersisted(kind)
     val parsedFrequency = runCatching { TemplateFrequency.valueOf(frequency) }
         .getOrDefault(TemplateFrequency.ONE_TIME)
     return TransactionTemplate(

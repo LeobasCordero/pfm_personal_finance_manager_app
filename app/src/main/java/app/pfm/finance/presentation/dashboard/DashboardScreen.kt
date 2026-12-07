@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package app.pfm.finance.presentation.dashboard
 
 import androidx.compose.foundation.BorderStroke
@@ -8,13 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -24,10 +33,22 @@ import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.DashboardSummary
+import app.pfm.finance.domain.model.LiabilityPaymentSummary
+import app.pfm.finance.domain.model.MinimumPaymentStatus
 import app.pfm.finance.domain.model.YearMonthKey
+import app.pfm.finance.presentation.components.AmountField
+import app.pfm.finance.presentation.components.ErrorAlertDialog
+import app.pfm.finance.presentation.components.FormattedAmountText
+import app.pfm.finance.presentation.components.SuccessToastEffect
+import app.pfm.finance.presentation.components.currencyLabelRes
+import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
+import app.pfm.finance.presentation.theme.LocalLedgerSemanticColors
 import java.math.BigDecimal
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun DashboardDestination(
@@ -38,6 +59,9 @@ fun DashboardDestination(
     DashboardScreen(
         state = state,
         onConfirmMonthRollover = viewModel::onConfirmMonthRollover,
+        onSaveCardPayments = viewModel::onSaveCardPayments,
+        onConsumeFeedback = viewModel::onConsumeFeedback,
+        onDismissError = viewModel::onDismissError,
         modifier = modifier,
     )
 }
@@ -47,7 +71,21 @@ fun DashboardScreen(
     state: DashboardUiState,
     onConfirmMonthRollover: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaveCardPayments: (Account, String, String) -> Unit = { _, _, _ -> },
+    onConsumeFeedback: () -> Unit = {},
+    onDismissError: () -> Unit = {},
 ) {
+    var editingPaymentsAccount by remember { mutableStateOf<Account?>(null) }
+
+    SuccessToastEffect(
+        message = if (state.paymentSavedFeedback) stringResource(R.string.dashboard_payments_saved) else null,
+        onConsumed = onConsumeFeedback,
+    )
+    ErrorAlertDialog(
+        message = state.paymentError?.let { domainErrorText(it) },
+        onDismiss = onDismissError,
+    )
+
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -60,37 +98,66 @@ fun DashboardScreen(
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(top = LedgerSpacing.s24),
         )
-        val summary = state.summary
-        if (state.isLoading || summary == null) {
-            Text(
-                text = stringResource(R.string.dashboard_loading),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            val rolloverStatus = state.rolloverStatus
-            if (rolloverStatus != null && rolloverStatus.needsReconciliation) {
-                MonthRolloverBanner(
-                    monthLabel = rolloverStatus.currentMonth.formatIso(),
-                    isConfirming = state.isConfirmingRollover,
-                    onConfirm = onConfirmMonthRollover,
-                )
-            }
-            DashboardOverviewSection(summary = summary)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            DashboardMonthSection(summary = summary)
-            Text(
-                text = stringResource(
-                    R.string.dashboard_usd_rate,
-                    summary.usdExchangeRate.stripTrailingZeros().toPlainString(),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            DashboardAccountsSection(accounts = summary.activeAccounts)
-        }
+        DashboardBodyContent(
+            state = state,
+            onConfirmMonthRollover = onConfirmMonthRollover,
+            onEditCardPayments = { editingPaymentsAccount = it },
+        )
     }
+
+    val targetAccount = editingPaymentsAccount
+    if (targetAccount != null) {
+        CardPaymentsDialog(
+            account = targetAccount,
+            onDismiss = { editingPaymentsAccount = null },
+            onSave = { minRaw, noIntRaw ->
+                onSaveCardPayments(targetAccount, minRaw, noIntRaw)
+                editingPaymentsAccount = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun DashboardBodyContent(
+    state: DashboardUiState,
+    onConfirmMonthRollover: () -> Unit,
+    onEditCardPayments: (Account) -> Unit,
+) {
+    val summary = state.summary
+    if (state.isLoading || summary == null) {
+        Text(
+            text = stringResource(R.string.dashboard_loading),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val rolloverStatus = state.rolloverStatus
+    if (rolloverStatus != null && rolloverStatus.needsReconciliation) {
+        MonthRolloverBanner(
+            monthLabel = rolloverStatus.currentMonth.formatLocalizedMonth(),
+            isConfirming = state.isConfirmingRollover,
+            onConfirm = onConfirmMonthRollover,
+        )
+    }
+    DashboardOverviewSection(summary = summary)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    DashboardMonthSection(summary = summary)
+    Text(
+        text = stringResource(
+            R.string.dashboard_usd_rate,
+            summary.usdExchangeRate.stripTrailingZeros().toPlainString(),
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    DashboardAccountsSection(
+        accounts = summary.activeAccounts,
+        liabilityPayments = summary.liabilityPayments,
+        onEditCardPayments = onEditCardPayments,
+    )
 }
 
 @Composable
@@ -121,9 +188,13 @@ private fun DashboardOverviewSection(summary: DashboardSummary) {
 
 @Composable
 private fun DashboardMonthSection(summary: DashboardSummary) {
+    val semantic = LocalLedgerSemanticColors.current
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12)) {
         Text(
-            text = stringResource(R.string.dashboard_month_summary, summary.currentMonth.formatIso()),
+            text = stringResource(
+                R.string.dashboard_month_summary,
+                summary.currentMonth.formatLocalizedMonth(),
+            ),
             style = MaterialTheme.typography.titleLarge,
         )
         Row(
@@ -133,11 +204,13 @@ private fun DashboardMonthSection(summary: DashboardSummary) {
             DashboardMetricCard(
                 label = stringResource(R.string.dashboard_monthly_income),
                 amount = summary.monthlyIncomeMxn,
+                amountColor = semantic.incomeGreen,
                 modifier = Modifier.weight(1f),
             )
             DashboardMetricCard(
                 label = stringResource(R.string.dashboard_monthly_expense),
                 amount = summary.monthlyExpenseMxn,
+                amountColor = semantic.chargeRed,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -155,13 +228,12 @@ private fun DashboardMetricCard(
     amount: BigDecimal,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    amountColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     val amountStyle = if (emphasized) {
-        LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface)
+        LedgerType.amount
     } else {
         LedgerType.amount.copy(
-            color = MaterialTheme.colorScheme.onSurface,
             fontSize = MaterialTheme.typography.titleLarge.fontSize,
             lineHeight = MaterialTheme.typography.titleLarge.lineHeight,
         )
@@ -180,16 +252,22 @@ private fun DashboardMetricCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = "$mxnLabel ${amount.toPlainString()}",
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = amount,
                 style = amountStyle,
+                color = amountColor,
             )
         }
     }
 }
 
 @Composable
-private fun DashboardAccountsSection(accounts: List<Account>) {
+private fun DashboardAccountsSection(
+    accounts: List<Account>,
+    liabilityPayments: Map<Long, LiabilityPaymentSummary>,
+    onEditCardPayments: (Account) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12)) {
         Text(
             text = stringResource(R.string.dashboard_active_accounts),
@@ -203,7 +281,11 @@ private fun DashboardAccountsSection(accounts: List<Account>) {
             )
         } else {
             accounts.forEach { account ->
-                DashboardAccountRow(account = account)
+                DashboardAccountRow(
+                    account = account,
+                    paymentSummary = liabilityPayments[account.id],
+                    onEditCardPayments = { onEditCardPayments(account) },
+                )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
@@ -211,47 +293,148 @@ private fun DashboardAccountsSection(accounts: List<Account>) {
 }
 
 @Composable
-private fun DashboardAccountRow(account: Account) {
+private fun DashboardAccountRow(
+    account: Account,
+    paymentSummary: LiabilityPaymentSummary?,
+    onEditCardPayments: () -> Unit,
+) {
     val typeLabel = stringResource(account.type.labelRes())
-    val currencyLabel = stringResource(account.currency.labelRes())
+    val currencyLabel = stringResource(account.currency.currencyLabelRes())
     val amountLabel = stringResource(
         if (account.type.isLiability) R.string.accounts_current_debt else R.string.accounts_current_balance,
     )
     val amountValue = if (account.type.isLiability) account.currentDebt else account.currentBalance
-    val subtitle = buildString {
-        append(account.alias)
-        append(" · ")
-        append(typeLabel)
-        append(" · ")
-        append(currencyLabel)
-    }
+    val subtitle = "${account.alias} · $typeLabel · $currencyLabel"
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4),
     ) {
-        Text(
-            text = account.name,
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Text(text = account.name, style = MaterialTheme.typography.titleMedium)
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "$amountLabel: $currencyLabel ${amountValue.toPlainString()}",
-            style = LedgerType.amount.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-            ),
+        FormattedAmountText(
+            currency = account.currency,
+            amount = amountValue,
+            prefixLabel = amountLabel,
         )
+        if (account.type.isLiability) {
+            LiabilityPaymentBadgeBlock(
+                account = account,
+                paymentSummary = paymentSummary,
+                onEditCardPayments = onEditCardPayments,
+            )
+        }
     }
 }
 
-private fun YearMonthKey.formatIso(): String {
-    val monthPadded = month.toString().padStart(2, '0')
-    return "$year-$monthPadded"
+@Composable
+private fun LiabilityPaymentBadgeBlock(
+    account: Account,
+    paymentSummary: LiabilityPaymentSummary?,
+    onEditCardPayments: () -> Unit,
+) {
+    val semantic = LocalLedgerSemanticColors.current
+    val statusColor = when (paymentSummary?.status) {
+        MinimumPaymentStatus.UNPAID -> semantic.chargeRed
+        MinimumPaymentStatus.PARTIAL -> semantic.partialOrange
+        MinimumPaymentStatus.PAID_NO_INTEREST -> semantic.incomeGreen
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val statusTextRes = when (paymentSummary?.status) {
+        MinimumPaymentStatus.UNPAID -> R.string.dashboard_payment_status_unpaid
+        MinimumPaymentStatus.PARTIAL -> R.string.dashboard_payment_status_partial
+        MinimumPaymentStatus.PAID_NO_INTEREST -> R.string.dashboard_payment_status_paid
+        null -> null
+    }
+    account.minimumMonthlyPayment?.let { minPay ->
+        FormattedAmountText(
+            currency = account.currency,
+            amount = minPay,
+            prefixLabel = stringResource(R.string.accounts_minimum_payment),
+            color = statusColor,
+        )
+    }
+    account.noInterestPayment?.let { noIntPay ->
+        FormattedAmountText(
+            currency = account.currency,
+            amount = noIntPay,
+            prefixLabel = stringResource(R.string.accounts_no_interest_payment),
+            color = statusColor,
+        )
+    }
+    if (statusTextRes != null) {
+        Text(
+            text = stringResource(statusTextRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = statusColor,
+        )
+    }
+    OutlinedButton(onClick = onEditCardPayments) {
+        Text(stringResource(R.string.dashboard_configure_payments))
+    }
+}
+
+@Composable
+private fun CardPaymentsDialog(
+    account: Account,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var minPayment by remember(account.id) {
+        mutableStateOf(account.minimumMonthlyPayment?.stripTrailingZeros()?.toPlainString().orEmpty())
+    }
+    var noInterestPayment by remember(account.id) {
+        mutableStateOf(account.noInterestPayment?.stripTrailingZeros()?.toPlainString().orEmpty())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dashboard_payments_dialog_title, account.alias)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12)) {
+                Text(
+                    text = stringResource(R.string.accounts_minimum_payment),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                AmountField(
+                    amount = minPayment,
+                    currency = account.currency,
+                    issue = null,
+                    onAmountChange = { minPayment = it },
+                )
+                Text(
+                    text = stringResource(R.string.accounts_no_interest_payment),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                AmountField(
+                    amount = noInterestPayment,
+                    currency = account.currency,
+                    issue = null,
+                    onAmountChange = { noInterestPayment = it },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(minPayment, noInterestPayment) }) {
+                Text(stringResource(R.string.entry_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+private fun YearMonthKey.formatLocalizedMonth(): String {
+    val locale = Locale.getDefault()
+    val monthName = Month.of(month).getDisplayName(TextStyle.FULL, locale)
+        .replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(locale) else ch.toString() }
+    return "$monthName $year"
 }
 
 private fun AccountType.labelRes(): Int = when (this) {
@@ -261,11 +444,4 @@ private fun AccountType.labelRes(): Int = when (this) {
     AccountType.MORTGAGE -> R.string.account_type_mortgage
     AccountType.INVESTMENT -> R.string.account_type_investment
     AccountType.CASH -> R.string.account_type_cash
-}
-
-private fun CurrencyCode.labelRes(): Int = when (this) {
-    CurrencyCode.MXN -> R.string.currency_mxn
-    CurrencyCode.USD -> R.string.currency_usd
-    CurrencyCode.JPY -> R.string.currency_jpy
-    CurrencyCode.CAD -> R.string.currency_cad
 }

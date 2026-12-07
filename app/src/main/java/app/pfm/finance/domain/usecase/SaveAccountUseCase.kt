@@ -60,6 +60,8 @@ class SaveAccountUseCase @Inject constructor(
             DomainField.CURRENT_DEBT,
         ) ?: account.minimumMonthlyPayment?.let { payment ->
             validateNonNegativeMoney(payment, account.currency, DomainField.MINIMUM_MONTHLY_PAYMENT)
+        } ?: account.noInterestPayment?.let { payment ->
+            validateNonNegativeMoney(payment, account.currency, DomainField.MINIMUM_MONTHLY_PAYMENT)
         } ?: if (rate != null && rate.signum() < 0) {
             DomainError.NegativeAmount(DomainField.ANNUAL_INTEREST_RATE)
         } else {

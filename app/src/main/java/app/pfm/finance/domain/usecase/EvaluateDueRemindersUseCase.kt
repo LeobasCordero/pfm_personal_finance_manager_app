@@ -115,7 +115,9 @@ class EvaluateDueRemindersUseCase @Inject constructor(
             val hasContributionThisMonth = goalContributions.any {
                 it.date.year == today.year && it.date.monthNumber == today.monthNumber
             }
-            isIncomplete && !hasContributionThisMonth
+            val matchesGoalReminderDay = goal.reminderEnabled &&
+                goal.reminderDayOfMonth == today.dayOfMonth
+            isIncomplete && (!hasContributionThisMonth || matchesGoalReminderDay)
         }
     }
 

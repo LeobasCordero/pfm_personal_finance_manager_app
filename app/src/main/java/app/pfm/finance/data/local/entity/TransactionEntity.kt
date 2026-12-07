@@ -55,6 +55,12 @@ data class TransactionEntity(
     val currency: String,
     @ColumnInfo(name = "type")
     val type: String,
-    @ColumnInfo(name = "kind", defaultValue = "STANDARD")
-    val kind: String = TransactionKind.STANDARD.name,
+    @ColumnInfo(name = "kind", defaultValue = "PURCHASE")
+    val kind: String = TransactionKind.PURCHASE.name,
+    @ColumnInfo(name = "transfer_leg")
+    val transferLeg: String? = null,
+    @ColumnInfo(name = "transfer_group_id")
+    val transferGroupId: String? = null,
+    @ColumnInfo(name = "goal_id")
+    val goalId: Long? = null,
 )

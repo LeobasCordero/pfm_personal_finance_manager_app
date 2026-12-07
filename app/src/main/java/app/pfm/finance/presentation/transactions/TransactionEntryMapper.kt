@@ -46,6 +46,22 @@ internal fun categoriesForType(
         .ifEmpty { categories }
 }
 
+internal fun defaultCategoryIdForType(
+    categories: List<Category>,
+    type: TransactionType,
+): Long? {
+    val matching = categoriesForType(categories, type)
+    if (type == TransactionType.EXPENSE) {
+        val otherExpense = matching.firstOrNull {
+            it.name.equals(DEFAULT_EXPENSE_CATEGORY_NAME, ignoreCase = true)
+        }
+        if (otherExpense != null) return otherExpense.id
+    }
+    return matching.firstOrNull()?.id
+}
+
+private const val DEFAULT_EXPENSE_CATEGORY_NAME = "Otros gastos"
+
 internal fun applyActiveAccounts(
     current: TransactionEntryUiState,
     accounts: List<Account>,
@@ -59,8 +75,11 @@ internal fun applyActiveAccounts(
         sourceId = resolvedSourceId,
         currentTargetId = current.targetAccountId,
     )
-    val resolvedCurrency = accounts.firstOrNull { it.id == resolvedSourceId }?.currency
-        ?: CurrencyCode.MXN
+    val resolvedCurrency = if (current.selectedAccountId == null && resolvedSourceId != null) {
+        accounts.firstOrNull { it.id == resolvedSourceId }?.currency ?: CurrencyCode.MXN
+    } else {
+        current.selectedCurrency
+    }
     val alignedAmount = CaptureValidator.alignAmountToCurrency(current.amount, resolvedCurrency)
     val resolvedFilterAccountId = current.filterAccountId
         ?.takeIf { id -> accounts.any { it.id == id } }
@@ -68,6 +87,7 @@ internal fun applyActiveAccounts(
         accounts = accounts,
         selectedAccountId = resolvedSourceId,
         targetAccountId = resolvedTargetId,
+        selectedCurrency = resolvedCurrency,
         amount = alignedAmount,
         filterAccountId = resolvedFilterAccountId,
     )
@@ -80,7 +100,7 @@ internal fun applyActiveCategories(
     val matching = categoriesForType(categories, current.type)
     val resolvedCategoryId = current.selectedCategoryId
         ?.takeIf { id -> matching.any { it.id == id } }
-        ?: matching.firstOrNull()?.id
+        ?: defaultCategoryIdForType(categories, current.type)
     val resolvedFilterCategoryId = current.filterCategoryId
         ?.takeIf { id -> categories.any { it.id == id } }
     return current.copy(
@@ -97,21 +117,15 @@ internal fun applyTypeChange(
     val matchingCategories = categoriesForType(current.categories, type)
     val resolvedCategoryId = current.selectedCategoryId
         ?.takeIf { id -> matchingCategories.any { it.id == id } }
-        ?: matchingCategories.firstOrNull()?.id
+        ?: defaultCategoryIdForType(current.categories, type)
     val resolvedTargetId = resolveTargetAccountId(
         accounts = current.accounts,
         type = type,
         sourceId = current.selectedAccountId,
         currentTargetId = current.targetAccountId,
     )
-    val resolvedKind = if (type == TransactionType.INCOME) {
-        current.selectedKind
-    } else {
-        TransactionKind.STANDARD
-    }
     return current.copy(
         type = type,
-        selectedKind = resolvedKind,
         selectedCategoryId = resolvedCategoryId,
         targetAccountId = resolvedTargetId,
         error = null,
@@ -134,6 +148,7 @@ internal fun applySourceAccountSelection(
     return current.copy(
         selectedAccountId = accountId,
         targetAccountId = resolvedTargetId,
+        selectedCurrency = selected.currency,
         amount = CaptureValidator.alignAmountToCurrency(current.amount, selected.currency),
         error = null,
         invalidDate = false,
@@ -190,6 +205,7 @@ internal fun buildTransactionFromState(state: TransactionEntryUiState): ParsedTr
                 amount = BigDecimal(state.amount),
                 type = state.type,
                 kind = state.selectedKind,
+                goalId = state.selectedGoalId,
             ),
         )
     }

@@ -13,7 +13,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +27,7 @@ import app.pfm.finance.domain.model.GoalContribution
 import app.pfm.finance.domain.model.GoalPlan
 import app.pfm.finance.domain.model.GoalProgress
 import app.pfm.finance.presentation.components.BoundedTextField
+import app.pfm.finance.presentation.components.LedgerDatePickerField
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 
@@ -37,6 +37,7 @@ internal fun GoalCardSection(
     state: GoalsUiState,
     actions: GoalsScreenActions,
     modifier: Modifier = Modifier,
+    onOpenDetail: () -> Unit = {},
 ) {
     val goal = progress.goal
     val currencyLabel = stringResource(goal.currency.goalLabelRes())
@@ -56,7 +57,11 @@ internal fun GoalCardSection(
                 plan = progress.plan,
                 currencyLabel = currencyLabel,
             )
-            GoalCardActionsRow(progress = progress, actions = actions)
+            GoalCardActionsRow(
+                progress = progress,
+                actions = actions,
+                onOpenDetail = onOpenDetail,
+            )
             if (state.contributingGoalId == goal.id) {
                 GoalContributionInlineForm(
                     state = state,
@@ -227,8 +232,12 @@ private fun GoalPlanViabilityLine(plan: GoalPlan) {
 private fun GoalCardActionsRow(
     progress: GoalProgress,
     actions: GoalsScreenActions,
+    onOpenDetail: () -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
+        OutlinedButton(onClick = onOpenDetail) {
+            Text(stringResource(R.string.goals_view_detail))
+        }
         OutlinedButton(onClick = { actions.onStartContribution(progress.goal.id) }) {
             Text(stringResource(R.string.goals_add_contribution))
         }
@@ -263,12 +272,10 @@ private fun GoalContributionInlineForm(
                 text = stringResource(R.string.goals_contribution_form_title),
                 style = MaterialTheme.typography.titleSmall,
             )
-            OutlinedTextField(
-                value = state.contributionDateText,
-                onValueChange = actions.onContributionDateChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.goals_contribution_date)) },
-                singleLine = true,
+            LedgerDatePickerField(
+                dateText = state.contributionDateText,
+                label = stringResource(R.string.goals_contribution_date),
+                onDateSelected = actions.onContributionDateChange,
             )
             GoalAmountInput(
                 value = state.contributionAmount,

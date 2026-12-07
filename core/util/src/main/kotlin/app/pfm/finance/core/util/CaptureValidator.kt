@@ -41,6 +41,27 @@ object CaptureValidator {
         return if (accepted) proposed else null
     }
 
+    fun sanitizeBoundedInteger(
+        proposed: String,
+        min: Int,
+        max: Int,
+        maxDigits: Int,
+        allowLeadingZero: Boolean = false,
+    ): String? {
+        if (proposed.isEmpty()) {
+            return proposed
+        }
+        val digitsOnly = proposed.all { it.isDigit() }
+        val lengthOk = proposed.length <= maxDigits
+        val leadingZeroOk = allowLeadingZero || proposed.length == 1 || !proposed.startsWith('0')
+        val numericValue = if (digitsOnly && lengthOk && leadingZeroOk) {
+            proposed.toIntOrNull()
+        } else {
+            null
+        }
+        return if (numericValue != null && numericValue in min..max) proposed else null
+    }
+
     fun validateIntegerRange(raw: String, min: Int, max: Int): CaptureIssue? {
         val value = raw.toIntOrNull()
         return when {

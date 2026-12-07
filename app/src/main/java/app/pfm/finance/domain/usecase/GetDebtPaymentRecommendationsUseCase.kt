@@ -21,15 +21,14 @@ class GetDebtPaymentRecommendationsUseCase @Inject constructor(
             accountRepository.observeActiveAccounts(),
             preferencesRepository.observePreferences(),
         ) { activeAccounts, preferences ->
-            val usdRate = preferences.usdToMxnRate
             val candidates = activeAccounts
                 .filter { it.type.isLiability && it.currentDebt > BigDecimal.ZERO }
                 .map { account ->
                     DebtCandidate(
                         account = account,
-                        debtMxn = toMxn(account.currentDebt, account.currency, usdRate),
+                        debtMxn = convertToMxn(account.currentDebt, account.currency, preferences),
                         minimumPaymentMxn = account.minimumMonthlyPayment?.let { payment ->
-                            toMxn(payment, account.currency, usdRate)
+                            convertToMxn(payment, account.currency, preferences)
                         },
                         annualInterestRate = account.annualInterestRate,
                     )
@@ -52,15 +51,6 @@ class GetDebtPaymentRecommendationsUseCase @Inject constructor(
                     )
                 }
         }
-
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdExchangeRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdExchangeRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
-    }
 
     private data class DebtCandidate(
         val account: Account,

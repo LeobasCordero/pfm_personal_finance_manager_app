@@ -1,6 +1,7 @@
 package app.pfm.finance.presentation.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -9,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureIssue
 import app.pfm.finance.core.util.CaptureValidator
@@ -23,7 +25,7 @@ fun AmountField(
     onAmountChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currencyLabel = stringResource(currency.labelRes())
+    val currencyLabel = stringResource(currency.currencyLabelRes())
     OutlinedTextField(
         value = amount,
         onValueChange = { proposed ->
@@ -35,7 +37,14 @@ fun AmountField(
         modifier = modifier.fillMaxWidth(),
         textStyle = LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface),
         label = { Text(stringResource(R.string.entry_amount)) },
-        prefix = { Text(currencyLabel) },
+        prefix = {
+            Text(
+                text = currencyLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+        },
         supportingText = {
             if (issue != null) {
                 Text(CaptureIssueText(issue))
@@ -139,11 +148,4 @@ fun LastFourDigitsField(
             lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
         ),
     )
-}
-
-private fun CurrencyCode.labelRes(): Int = when (this) {
-    CurrencyCode.MXN -> R.string.currency_mxn
-    CurrencyCode.USD -> R.string.currency_usd
-    CurrencyCode.JPY -> R.string.currency_jpy
-    CurrencyCode.CAD -> R.string.currency_cad
 }

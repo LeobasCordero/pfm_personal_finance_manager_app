@@ -15,6 +15,10 @@ data class SavingsGoal(
     val targetDate: LocalDate? = null,
     val isActive: Boolean = true,
     val createdAt: Instant = Clock.System.now(),
+    val reminderEnabled: Boolean = false,
+    val reminderDayOfMonth: Int? = null,
+    val reminderHour: Int? = null,
+    val reminderMinute: Int? = null,
 )
 
 data class GoalContribution(
@@ -30,6 +34,7 @@ data class GoalPlan(
     val estimatedMonthsToGoal: Int?,
     val fitsViableSavings: Boolean?,
     val localViableSavingsMxn: BigDecimal,
+    val topExpenseCategories: List<CategorySpending> = emptyList(),
 )
 
 data class GoalProgress(

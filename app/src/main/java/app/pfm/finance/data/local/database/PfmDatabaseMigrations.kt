@@ -81,4 +81,30 @@ object PfmDatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `accounts` ADD COLUMN `no_interest_payment_minor` INTEGER")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `transfer_leg` TEXT")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `transfer_group_id` TEXT")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `goal_id` INTEGER")
+            db.execSQL("UPDATE `transactions` SET `kind` = 'PURCHASE' WHERE `kind` = 'STANDARD'")
+            db.execSQL("UPDATE `transaction_templates` SET `kind` = 'PURCHASE' WHERE `kind` = 'STANDARD'")
+            db.execSQL(
+                "ALTER TABLE `savings_goals` ADD COLUMN `reminder_enabled` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL("ALTER TABLE `savings_goals` ADD COLUMN `reminder_day_of_month` INTEGER")
+            db.execSQL("ALTER TABLE `savings_goals` ADD COLUMN `reminder_hour` INTEGER")
+            db.execSQL("ALTER TABLE `savings_goals` ADD COLUMN `reminder_minute` INTEGER")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `debt_strategy_plans` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`strategy` TEXT NOT NULL, " +
+                    "`created_date_epoch_day` INTEGER NOT NULL, " +
+                    "`initial_total_debt_mxn_minor` INTEGER NOT NULL, " +
+                    "`initial_account_debts_json` TEXT NOT NULL" +
+                    ")",
+            )
+        }
+    }
 }

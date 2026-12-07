@@ -89,15 +89,18 @@ class FrankfurterExchangeRateClient internal constructor(
         val usdRate = rates[CURRENCY_USD]?.takeIf { it.isFinite() && it > MIN_RATE }
         val jpyRate = rates[CURRENCY_JPY]?.takeIf { it.isFinite() && it > MIN_RATE }
         val cadRate = rates[CURRENCY_CAD]?.takeIf { it.isFinite() && it > MIN_RATE }
-        val isValid = base.isNotBlank() && parsedDate != null &&
-            usdRate != null && jpyRate != null && cadRate != null
+        val hkdRate = rates[CURRENCY_HKD]?.takeIf { it.isFinite() && it > MIN_RATE }
+        val sgdRate = rates[CURRENCY_SGD]?.takeIf { it.isFinite() && it > MIN_RATE }
+        val isValid = base.isNotBlank() && parsedDate != null && usdRate != null
         return if (isValid) {
             ExchangeRateSnapshot(
                 base = base,
                 date = parsedDate,
                 usdPerMxn = BigDecimal.valueOf(usdRate),
-                jpyPerMxn = BigDecimal.valueOf(jpyRate),
-                cadPerMxn = BigDecimal.valueOf(cadRate),
+                jpyPerMxn = jpyRate?.let { BigDecimal.valueOf(it) },
+                cadPerMxn = cadRate?.let { BigDecimal.valueOf(it) },
+                hkdPerMxn = hkdRate?.let { BigDecimal.valueOf(it) },
+                sgdPerMxn = sgdRate?.let { BigDecimal.valueOf(it) },
             )
         } else {
             null
@@ -120,7 +123,9 @@ class FrankfurterExchangeRateClient internal constructor(
         private const val CURRENCY_USD = "USD"
         private const val CURRENCY_JPY = "JPY"
         private const val CURRENCY_CAD = "CAD"
-        private const val TARGET_CURRENCIES = "USD,JPY,CAD"
+        private const val CURRENCY_HKD = "HKD"
+        private const val CURRENCY_SGD = "SGD"
+        private const val TARGET_CURRENCIES = "USD,JPY,CAD,HKD,SGD"
         private const val HTTP_SERVER_ERROR_START = 500
         private const val HTTP_SERVER_ERROR_END = 599
         private const val MIN_RATE = 0.0

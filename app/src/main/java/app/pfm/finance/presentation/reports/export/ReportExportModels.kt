@@ -8,6 +8,8 @@ import app.pfm.finance.domain.model.TransactionType
 import java.io.OutputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 enum class ReportExportFormat(
     val mimeType: String,
@@ -21,8 +23,18 @@ enum class ReportExportFormat(
     ),
     ;
 
-    fun suggestedFileName(period: ReportPeriod): String =
-        "pfm-report-${period.fileSlug()}.$extension"
+    fun suggestedFileName(
+        period: ReportPeriod,
+        createdAt: LocalDateTime = LocalDateTime.now(),
+    ): String {
+        val stamp = createdAt.format(FILE_TIMESTAMP_FORMATTER)
+        return "pfm-report-${period.fileSlug()}-$stamp.$extension"
+    }
+
+    private companion object {
+        val FILE_TIMESTAMP_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+    }
 }
 
 data class ReportExportLabels(

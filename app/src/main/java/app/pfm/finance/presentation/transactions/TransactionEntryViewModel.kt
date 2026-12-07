@@ -1,24 +1,21 @@
 package app.pfm.finance.presentation.transactions
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
-import app.pfm.finance.domain.model.Account
-import app.pfm.finance.domain.model.Category
-import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainResult
 import app.pfm.finance.domain.model.ReceiptDraft
 import app.pfm.finance.domain.model.TemplateFrequency
-import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.usecase.AddTransactionUseCase
 import app.pfm.finance.domain.usecase.ApplyTransactionTemplateUseCase
 import app.pfm.finance.domain.usecase.DeactivateTransactionTemplateUseCase
@@ -37,97 +34,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-sealed interface TransactionFilterAction {
-    data class Type(val type: TransactionType?) : TransactionFilterAction
-    data class Account(val accountId: Long?) : TransactionFilterAction
-    data class Category(val categoryId: Long?) : TransactionFilterAction
-    data class Concept(val query: String) : TransactionFilterAction
-}
-
-sealed interface TemplateFeedback {
-    data object Saved : TemplateFeedback
-    data object Applied : TemplateFeedback
-    data object Deactivated : TemplateFeedback
-    data class Error(val error: DomainError) : TemplateFeedback
-}
-
-@Immutable
-data class TemplateActions(
-    val onNameChange: (String) -> Unit,
-    val onFrequencyChange: (TemplateFrequency) -> Unit,
-    val onDayOfMonthChange: (String) -> Unit,
-    val onSaveAsTemplate: () -> Unit,
-    val onPrefill: (TransactionTemplate) -> Unit,
-    val onApply: (TransactionTemplate) -> Unit,
-    val onDeactivate: (Long) -> Unit,
-)
-
-@Immutable
-data class TransactionEntryActions(
-    val onTypeChange: (TransactionType) -> Unit,
-    val onKindChange: (TransactionKind) -> Unit,
-    val onAccountSelect: (Long) -> Unit,
-    val onTargetAccountSelect: (Long) -> Unit,
-    val onCategorySelect: (Long) -> Unit,
-    val onDateChange: (String) -> Unit,
-    val onAmountChange: (String) -> Unit,
-    val onConceptChange: (String) -> Unit,
-    val onSaveTransaction: () -> Unit,
-    val onScanReceipt: () -> Unit = {},
-    val onFilterAction: (TransactionFilterAction) -> Unit,
-    val onClearFilters: () -> Unit,
-    val templates: TemplateActions,
-)
-
-@Immutable
-data class TransactionEntryUiState(
-    val accounts: List<Account> = emptyList(),
-    val categories: List<Category> = emptyList(),
-    val transactions: List<Transaction> = emptyList(),
-    val templates: List<TransactionTemplate> = emptyList(),
-    val type: TransactionType = TransactionType.EXPENSE,
-    val selectedKind: TransactionKind = TransactionKind.STANDARD,
-    val selectedAccountId: Long? = null,
-    val targetAccountId: Long? = null,
-    val selectedCategoryId: Long? = null,
-    val dateText: String = todayIsoDate(),
-    val amount: String = "",
-    val concept: String = "",
-    val error: DomainError? = null,
-    val invalidDate: Boolean = false,
-    val savedFeedback: Boolean = false,
-    val templateName: String = "",
-    val templateFrequency: TemplateFrequency = TemplateFrequency.FREQUENT,
-    val templateDayOfMonth: String = "",
-    val templateFeedback: TemplateFeedback? = null,
-    val filterType: TransactionType? = null,
-    val filterAccountId: Long? = null,
-    val filterCategoryId: Long? = null,
-    val filterConceptQuery: String = "",
-) {
-    val selectedAccount: Account?
-        get() = accounts.firstOrNull { it.id == selectedAccountId }
-
-    val currency: CurrencyCode
-        get() = selectedAccount?.currency ?: CurrencyCode.MXN
-
-    val availableCategories: List<Category>
-        get() = categoriesForType(categories, type)
-
-    val hasActiveAccounts: Boolean
-        get() = accounts.isNotEmpty()
-
-    val hasActiveFilters: Boolean
-        get() = filterType != null ||
-            filterAccountId != null ||
-            filterCategoryId != null ||
-            filterConceptQuery.isNotBlank()
-}
-
 @Suppress("TooManyFunctions", "LongParameterList")
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TransactionEntryViewModel @Inject constructor(
+class TransactionEntryViewModel private constructor(
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val addTransactionUseCase: AddTransactionUseCase,
@@ -136,7 +46,58 @@ class TransactionEntryViewModel @Inject constructor(
     private val saveTransactionTemplateUseCase: SaveTransactionTemplateUseCase,
     private val deactivateTransactionTemplateUseCase: DeactivateTransactionTemplateUseCase,
     private val applyTransactionTemplateUseCase: ApplyTransactionTemplateUseCase,
+    private val savingsGoalRepository: SavingsGoalRepository?,
+    private val preferencesRepository: PreferencesRepository?,
+    @Suppress("UnusedPrivateProperty") marker: Unit,
 ) : ViewModel() {
+    @Inject
+    constructor(
+        accountRepository: AccountRepository,
+        categoryRepository: CategoryRepository,
+        addTransactionUseCase: AddTransactionUseCase,
+        queryTransactionsUseCase: QueryTransactionsUseCase,
+        observeTransactionTemplatesUseCase: ObserveTransactionTemplatesUseCase,
+        saveTransactionTemplateUseCase: SaveTransactionTemplateUseCase,
+        deactivateTransactionTemplateUseCase: DeactivateTransactionTemplateUseCase,
+        applyTransactionTemplateUseCase: ApplyTransactionTemplateUseCase,
+        savingsGoalRepository: SavingsGoalRepository,
+        preferencesRepository: PreferencesRepository,
+    ) : this(
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        addTransactionUseCase = addTransactionUseCase,
+        queryTransactionsUseCase = queryTransactionsUseCase,
+        observeTransactionTemplatesUseCase = observeTransactionTemplatesUseCase,
+        saveTransactionTemplateUseCase = saveTransactionTemplateUseCase,
+        deactivateTransactionTemplateUseCase = deactivateTransactionTemplateUseCase,
+        applyTransactionTemplateUseCase = applyTransactionTemplateUseCase,
+        savingsGoalRepository = savingsGoalRepository,
+        preferencesRepository = preferencesRepository,
+        marker = Unit,
+    )
+
+    internal constructor(
+        accountRepository: AccountRepository,
+        categoryRepository: CategoryRepository,
+        addTransactionUseCase: AddTransactionUseCase,
+        queryTransactionsUseCase: QueryTransactionsUseCase,
+        observeTransactionTemplatesUseCase: ObserveTransactionTemplatesUseCase,
+        saveTransactionTemplateUseCase: SaveTransactionTemplateUseCase,
+        deactivateTransactionTemplateUseCase: DeactivateTransactionTemplateUseCase,
+        applyTransactionTemplateUseCase: ApplyTransactionTemplateUseCase,
+    ) : this(
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        addTransactionUseCase = addTransactionUseCase,
+        queryTransactionsUseCase = queryTransactionsUseCase,
+        observeTransactionTemplatesUseCase = observeTransactionTemplatesUseCase,
+        saveTransactionTemplateUseCase = saveTransactionTemplateUseCase,
+        deactivateTransactionTemplateUseCase = deactivateTransactionTemplateUseCase,
+        applyTransactionTemplateUseCase = applyTransactionTemplateUseCase,
+        savingsGoalRepository = null,
+        preferencesRepository = null,
+        marker = Unit,
+    )
     private val _state = MutableStateFlow(TransactionEntryUiState())
     val state: StateFlow<TransactionEntryUiState> = _state.asStateFlow()
 
@@ -160,6 +121,24 @@ class TransactionEntryViewModel @Inject constructor(
                 _state.update { current -> current.copy(templates = activeTemplates) }
             }
         }
+        savingsGoalRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.observeActiveGoals().collect { goals ->
+                    _state.update { current ->
+                        val resolvedGoal = current.selectedGoalId
+                            ?.takeIf { id -> goals.any { it.id == id } }
+                        current.copy(activeGoals = goals, selectedGoalId = resolvedGoal)
+                    }
+                }
+            }
+        }
+        preferencesRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.observePreferences().collect { prefs ->
+                    _state.update { current -> current.copy(preferences = prefs) }
+                }
+            }
+        }
         viewModelScope.launch {
             filterFlow
                 .flatMapLatest { filter ->
@@ -180,6 +159,59 @@ class TransactionEntryViewModel @Inject constructor(
 
     fun onKindChange(kind: TransactionKind) {
         _state.update { current -> applyKindChange(current, kind) }
+    }
+
+    fun onCurrencyChange(currency: CurrencyCode) {
+        _state.update { current ->
+            current.copy(
+                selectedCurrency = currency,
+                amount = CaptureValidator.alignAmountToCurrency(current.amount, currency),
+                error = null,
+                invalidDate = false,
+                savedFeedback = false,
+            )
+        }
+    }
+
+    fun onGoalSelect(goalId: Long?) {
+        _state.update { current ->
+            current.copy(
+                selectedGoalId = goalId,
+                error = null,
+                invalidDate = false,
+                savedFeedback = false,
+            )
+        }
+    }
+
+    fun onResetForm() {
+        _state.update { current ->
+            val defaultAccount = current.accounts.firstOrNull()
+            val defaultCurrency = defaultAccount?.currency ?: CurrencyCode.MXN
+            current.copy(
+                type = TransactionType.EXPENSE,
+                selectedKind = TransactionKind.PURCHASE,
+                selectedAccountId = defaultAccount?.id,
+                targetAccountId = null,
+                selectedCurrency = defaultCurrency,
+                selectedCategoryId = defaultCategoryIdForType(current.categories, TransactionType.EXPENSE),
+                selectedGoalId = null,
+                dateText = todayIsoDate(),
+                amount = "",
+                concept = "",
+                error = null,
+                invalidDate = false,
+                savedFeedback = false,
+            )
+        }
+    }
+
+    fun onConsumeFeedback() {
+        _state.update { it.copy(savedFeedback = false, templateFeedback = null) }
+    }
+
+    fun onDismissError() {
+        _state.update { it.copy(error = null, invalidDate = false, templateFeedback = null) }
     }
 
     fun onAccountSelect(accountId: Long) {
@@ -287,6 +319,7 @@ class TransactionEntryViewModel @Inject constructor(
                         current.copy(
                             amount = "",
                             concept = "",
+                            selectedGoalId = null,
                             error = null,
                             invalidDate = false,
                             savedFeedback = true,
@@ -322,9 +355,11 @@ class TransactionEntryViewModel @Inject constructor(
 
     fun onTemplateDayOfMonthChange(proposed: String) {
         _state.update { current ->
-            val sanitized = CaptureValidator.sanitizeIntegerInput(
-                proposed,
-                CaptureLimits.DAY_MAX_DIGITS,
+            val sanitized = CaptureValidator.sanitizeBoundedInteger(
+                proposed = proposed,
+                min = CaptureLimits.DAY_OF_MONTH_MIN,
+                max = CaptureLimits.DAY_OF_MONTH_MAX,
+                maxDigits = CaptureLimits.DAY_MAX_DIGITS,
             ) ?: return@update current
             current.copy(templateDayOfMonth = sanitized, templateFeedback = null)
         }

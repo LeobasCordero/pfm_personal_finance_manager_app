@@ -39,7 +39,9 @@ class RemoteClientsTest {
                       "rates": {
                         "USD": 0.05,
                         "JPY": 7.65,
-                        "CAD": 0.068
+                        "CAD": 0.068,
+                        "HKD": 0.39,
+                        "SGD": 0.067
                       }
                     }
                     """.trimIndent(),
@@ -60,9 +62,11 @@ class RemoteClientsTest {
             assertEquals(0, BigDecimal("0.05").compareTo(success.snapshot.usdPerMxn))
             assertEquals(0, BigDecimal("7.65").compareTo(success.snapshot.jpyPerMxn))
             assertEquals(0, BigDecimal("0.068").compareTo(success.snapshot.cadPerMxn))
+            assertEquals(0, BigDecimal("0.39").compareTo(success.snapshot.hkdPerMxn))
+            assertEquals(0, BigDecimal("0.067").compareTo(success.snapshot.sgdPerMxn))
 
             val recorded = server.takeRequest()
-            assertEquals("/latest?from=MXN&to=USD,JPY,CAD", recorded.path)
+            assertEquals("/latest?from=MXN&to=USD,JPY,CAD,HKD,SGD", recorded.path)
         } finally {
             server.shutdown()
         }

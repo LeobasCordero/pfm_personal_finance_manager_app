@@ -18,29 +18,12 @@ import kotlinx.datetime.todayIn
 internal fun applyKindChange(
     current: TransactionEntryUiState,
     kind: TransactionKind,
-): TransactionEntryUiState {
-    if (kind == TransactionKind.STANDARD) {
-        return current.copy(
-            selectedKind = kind,
-            error = null,
-            invalidDate = false,
-            savedFeedback = false,
-        )
-    }
-    val incomeCategories = categoriesForType(current.categories, TransactionType.INCOME)
-    val resolvedCategoryId = current.selectedCategoryId
-        ?.takeIf { id -> incomeCategories.any { it.id == id } }
-        ?: incomeCategories.firstOrNull()?.id
-    return current.copy(
-        type = TransactionType.INCOME,
-        selectedKind = kind,
-        selectedCategoryId = resolvedCategoryId,
-        targetAccountId = null,
-        error = null,
-        invalidDate = false,
-        savedFeedback = false,
-    )
-}
+): TransactionEntryUiState = current.copy(
+    selectedKind = kind,
+    error = null,
+    invalidDate = false,
+    savedFeedback = false,
+)
 
 internal fun applyPrefillFromTemplate(
     current: TransactionEntryUiState,
@@ -61,16 +44,12 @@ internal fun applyPrefillFromTemplate(
         ?: matchingCategories.firstOrNull()?.id
     val currency = current.accounts.firstOrNull { it.id == resolvedAccountId }?.currency
         ?: CurrencyCode.MXN
-    val resolvedKind = if (template.type == TransactionType.INCOME) {
-        template.kind
-    } else {
-        TransactionKind.STANDARD
-    }
     return current.copy(
         type = template.type,
-        selectedKind = resolvedKind,
+        selectedKind = template.kind,
         selectedAccountId = resolvedAccountId,
         targetAccountId = resolvedTargetId,
+        selectedCurrency = currency,
         selectedCategoryId = resolvedCategoryId,
         concept = CaptureValidator.sanitizeBoundedText(template.concept, CaptureLimits.CONCEPT_MAX),
         amount = CaptureValidator.alignAmountToCurrency(template.amount.toPlainString(), currency),

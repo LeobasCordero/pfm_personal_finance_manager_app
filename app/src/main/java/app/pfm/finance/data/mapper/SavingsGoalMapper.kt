@@ -16,6 +16,10 @@ fun SavingsGoal.toEntity(): SavingsGoalEntity = SavingsGoalEntity(
     targetDate = targetDate,
     isActive = isActive,
     createdAt = createdAt,
+    reminderEnabled = reminderEnabled,
+    reminderDayOfMonth = reminderDayOfMonth,
+    reminderHour = reminderHour,
+    reminderMinute = reminderMinute,
 )
 
 fun SavingsGoalEntity.toDomain(): SavingsGoal = SavingsGoal(
@@ -27,6 +31,10 @@ fun SavingsGoalEntity.toDomain(): SavingsGoal = SavingsGoal(
     targetDate = targetDate,
     isActive = isActive,
     createdAt = createdAt,
+    reminderEnabled = reminderEnabled,
+    reminderDayOfMonth = reminderDayOfMonth,
+    reminderHour = reminderHour,
+    reminderMinute = reminderMinute,
 )
 
 fun GoalContribution.toEntity(currency: CurrencyCode): GoalContributionEntity = GoalContributionEntity(

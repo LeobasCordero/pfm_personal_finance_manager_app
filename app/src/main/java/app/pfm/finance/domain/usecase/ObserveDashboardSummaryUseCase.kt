@@ -5,9 +5,12 @@ import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.DashboardSummary
+import app.pfm.finance.domain.model.LiabilityPaymentSummary
+import app.pfm.finance.domain.model.MinimumPaymentStatus
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.domain.model.TransferLeg
 import app.pfm.finance.domain.model.YearMonthKey
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
@@ -69,14 +72,14 @@ class ObserveDashboardSummaryUseCase @Inject constructor(
                 AccountType.CASH,
                 AccountType.INVESTMENT,
                 -> totalLiquidity = totalLiquidity.add(
-                    toMxn(account.currentBalance, account.currency, usdRate),
+                    convertToMxn(account.currentBalance, account.currency, preferences),
                 )
 
                 AccountType.CREDIT_CARD,
                 AccountType.LOAN,
                 AccountType.MORTGAGE,
                 -> totalDebt = totalDebt.add(
-                    toMxn(account.currentDebt, account.currency, usdRate),
+                    convertToMxn(account.currentDebt, account.currency, preferences),
                 )
             }
         }
@@ -88,17 +91,23 @@ class ObserveDashboardSummaryUseCase @Inject constructor(
             when (transaction.type) {
                 TransactionType.INCOME -> {
                     if (transaction.isOperatingIncome) {
-                        monthlyIncome = monthlyIncome.add(toMxn(transaction.amount, currency, usdRate))
+                        monthlyIncome = monthlyIncome.add(
+                            convertToMxn(transaction.amount, currency, preferences),
+                        )
                     }
                 }
 
                 TransactionType.EXPENSE -> {
-                    monthlyExpense = monthlyExpense.add(toMxn(transaction.amount, currency, usdRate))
+                    monthlyExpense = monthlyExpense.add(
+                        convertToMxn(transaction.amount, currency, preferences),
+                    )
                 }
 
                 TransactionType.TRANSFER -> Unit
             }
         }
+
+        val liabilityPayments = computeLiabilityPayments(activeAccounts, monthTransactions)
 
         return DashboardSummary(
             totalLiquidityMxn = totalLiquidity.setScale(MXN_SCALE, RoundingMode.HALF_UP),
@@ -109,16 +118,47 @@ class ObserveDashboardSummaryUseCase @Inject constructor(
             usdExchangeRate = usdRate,
             activeAccounts = activeAccounts,
             currentMonth = currentMonth,
+            liabilityPayments = liabilityPayments,
         )
     }
 
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdExchangeRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdExchangeRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
+    private fun computeLiabilityPayments(
+        activeAccounts: List<Account>,
+        monthTransactions: List<Transaction>,
+    ): Map<Long, LiabilityPaymentSummary> = activeAccounts
+        .filter { it.type.isLiability }
+        .associate { account ->
+            val paid = monthTransactions
+                .filter { tx -> isPaymentTowardAccount(tx, account.id) }
+                .fold(BigDecimal.ZERO) { acc, tx -> acc.add(tx.amount) }
+                .setScale(account.currency.minorUnitScale, RoundingMode.HALF_UP)
+            val status = resolveMinimumPaymentStatus(account, paid)
+            account.id to LiabilityPaymentSummary(paidThisMonth = paid, status = status)
+        }
+
+    private fun isPaymentTowardAccount(transaction: Transaction, accountId: Long): Boolean = when {
+        transaction.type == TransactionType.INCOME && transaction.accountId == accountId -> true
+        transaction.type == TransactionType.TRANSFER &&
+            transaction.transferLeg == TransferLeg.INFLOW &&
+            transaction.accountId == accountId -> true
+        transaction.type == TransactionType.TRANSFER &&
+            transaction.transferLeg == null &&
+            transaction.targetAccountId == accountId -> true
+        else -> false
+    }
+
+    private fun resolveMinimumPaymentStatus(
+        account: Account,
+        paid: BigDecimal,
+    ): MinimumPaymentStatus? {
+        val minPay = account.minimumMonthlyPayment?.takeIf { it > BigDecimal.ZERO }
+        val noInterest = account.noInterestPayment?.takeIf { it > BigDecimal.ZERO }
+        val fullTarget = noInterest ?: minPay ?: return null
+        return when {
+            paid <= BigDecimal.ZERO -> MinimumPaymentStatus.UNPAID
+            paid >= fullTarget -> MinimumPaymentStatus.PAID_NO_INTEREST
+            else -> MinimumPaymentStatus.PARTIAL
+        }
     }
 
     private companion object {
