@@ -13,10 +13,12 @@ import app.pfm.finance.R
 import app.pfm.finance.presentation.accounts.AccountsDestination
 import app.pfm.finance.presentation.charts.ChartsDestination
 import app.pfm.finance.presentation.dashboard.DashboardDestination
+import app.pfm.finance.presentation.glossary.GlossaryDestination
 import app.pfm.finance.presentation.goals.GoalsDestination
 import app.pfm.finance.presentation.navigation.AccountsRoute
 import app.pfm.finance.presentation.navigation.ChartsRoute
 import app.pfm.finance.presentation.navigation.DashboardRoute
+import app.pfm.finance.presentation.navigation.GlossaryRoute
 import app.pfm.finance.presentation.navigation.GoalsRoute
 import app.pfm.finance.presentation.navigation.OptionsRoute
 import app.pfm.finance.presentation.navigation.ReportsRoute
@@ -50,6 +52,7 @@ fun PfmApp(
     LedgerScaffold(
         title = title,
         sections = sections,
+        currentRoute = routeFor(current),
         onSection = { section -> navController.openSection(section.route) },
     ) {
         PfmNavHost(
@@ -97,6 +100,9 @@ private fun PfmNavHost(
                 actions = optionsActions,
             )
         }
+        composable<GlossaryRoute> {
+            GlossaryDestination()
+        }
     }
 }
 
@@ -109,6 +115,7 @@ private fun ledgerSections(): List<LedgerSection> = listOf(
     LedgerSection(ReportsRoute, R.string.section_reports),
     LedgerSection(StrategiesRoute, R.string.section_strategies),
     LedgerSection(GoalsRoute, R.string.section_goals),
+    LedgerSection(GlossaryRoute, R.string.section_glossary),
     LedgerSection(OptionsRoute, R.string.section_options),
 )
 
@@ -135,7 +142,22 @@ private fun titleFor(destination: androidx.navigation.NavDestination?): Int {
         destination.hasRoute<ReportsRoute>() -> R.string.section_reports
         destination.hasRoute<StrategiesRoute>() -> R.string.section_strategies
         destination.hasRoute<GoalsRoute>() -> R.string.section_goals
+        destination.hasRoute<GlossaryRoute>() -> R.string.section_glossary
         destination.hasRoute<OptionsRoute>() -> R.string.section_options
         else -> R.string.section_entry
     }
+}
+
+private fun routeFor(destination: androidx.navigation.NavDestination?): Any = when {
+    destination == null -> TransactionEntryRoute
+    destination.hasRoute<TransactionEntryRoute>() -> TransactionEntryRoute
+    destination.hasRoute<DashboardRoute>() -> DashboardRoute
+    destination.hasRoute<AccountsRoute>() -> AccountsRoute
+    destination.hasRoute<ChartsRoute>() -> ChartsRoute
+    destination.hasRoute<ReportsRoute>() -> ReportsRoute
+    destination.hasRoute<StrategiesRoute>() -> StrategiesRoute
+    destination.hasRoute<GoalsRoute>() -> GoalsRoute
+    destination.hasRoute<GlossaryRoute>() -> GlossaryRoute
+    destination.hasRoute<OptionsRoute>() -> OptionsRoute
+    else -> TransactionEntryRoute
 }

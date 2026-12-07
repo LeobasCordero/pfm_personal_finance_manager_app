@@ -12,19 +12,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.CategorySpending
 import app.pfm.finance.domain.model.FinancialReport
 import app.pfm.finance.domain.model.ReportMovementRow
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.presentation.components.FormattedAmountText
+import app.pfm.finance.presentation.components.movementAmountColor
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
+import app.pfm.finance.presentation.theme.LocalLedgerSemanticColors
 import java.math.BigDecimal
 
 @Composable
 internal fun ReportSummarySection(report: FinancialReport) {
+    val semantic = LocalLedgerSemanticColors.current
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12)) {
         Text(
             text = stringResource(R.string.reports_summary_heading),
@@ -37,11 +43,13 @@ internal fun ReportSummarySection(report: FinancialReport) {
             ReportMetricCard(
                 label = stringResource(R.string.reports_income_label),
                 amount = report.totalIncomeMxn,
+                amountColor = semantic.incomeGreen,
                 modifier = Modifier.weight(1f),
             )
             ReportMetricCard(
                 label = stringResource(R.string.reports_expense_label),
                 amount = report.totalExpenseMxn,
+                amountColor = semantic.chargeRed,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -79,13 +87,12 @@ private fun ReportMetricCard(
     amount: BigDecimal,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    amountColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     val amountStyle = if (emphasized) {
-        LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface)
+        LedgerType.amount
     } else {
         LedgerType.amount.copy(
-            color = MaterialTheme.colorScheme.onSurface,
             fontSize = MaterialTheme.typography.titleLarge.fontSize,
             lineHeight = MaterialTheme.typography.titleLarge.lineHeight,
         )
@@ -104,9 +111,11 @@ private fun ReportMetricCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = "$mxnLabel ${amount.toPlainString()}",
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = amount,
                 style = amountStyle,
+                color = amountColor,
             )
         }
     }
@@ -212,13 +221,10 @@ private fun ReportMovementItemRow(movement: ReportMovementRow) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "${movement.currency.name} ${movement.amount.toPlainString()}",
-            style = LedgerType.amount.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-            ),
+        FormattedAmountText(
+            currency = movement.currency,
+            amount = movement.amount,
+            color = movementAmountColor(movement.type),
         )
     }
 }

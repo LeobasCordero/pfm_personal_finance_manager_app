@@ -24,8 +24,11 @@ data class OptionsUiState(
     val usdPerMxnDisplay: String? = null,
     val jpyPerMxnDisplay: String? = null,
     val cadPerMxnDisplay: String? = null,
+    val hkdPerMxnDisplay: String? = null,
+    val sgdPerMxnDisplay: String? = null,
     val exchangeRateRefreshSuccess: Boolean = false,
     val exchangeRateRefreshError: OnlineErrorReason? = null,
+    val databaseResetSuccess: Boolean = false,
     val remindersEnabled: Boolean = true,
     val leadDays: String = AppPreferences.DEFAULT_REMINDER_LEAD_DAYS.toString(),
     val reminderHour: String = AppPreferences.DEFAULT_REMINDER_HOUR.toString(),
@@ -63,13 +66,28 @@ data class OptionsActions(
     val onCloseTutorial: () -> Unit,
     val onNextTutorialStep: () -> Unit,
     val onPreviousTutorialStep: () -> Unit,
+    val onResetLocalDatabase: () -> Unit = {},
+    val onConsumeFeedback: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
-internal fun sanitizeTimeDigits(proposed: String, maxDigits: Int): String? {
-    val valid = proposed.isEmpty() ||
-        (proposed.length <= maxDigits && proposed.all { it.isDigit() })
-    return if (valid) proposed else null
-}
+internal fun sanitizeHourInput(proposed: String): String? =
+    app.pfm.finance.core.util.CaptureValidator.sanitizeBoundedInteger(
+        proposed = proposed,
+        min = app.pfm.finance.core.util.CaptureLimits.HOUR_MIN,
+        max = app.pfm.finance.core.util.CaptureLimits.HOUR_MAX,
+        maxDigits = app.pfm.finance.core.util.CaptureLimits.HOUR_MAX_DIGITS,
+        allowLeadingZero = true,
+    )
+
+internal fun sanitizeMinuteInput(proposed: String): String? =
+    app.pfm.finance.core.util.CaptureValidator.sanitizeBoundedInteger(
+        proposed = proposed,
+        min = app.pfm.finance.core.util.CaptureLimits.MINUTE_MIN,
+        max = app.pfm.finance.core.util.CaptureLimits.MINUTE_MAX,
+        maxDigits = app.pfm.finance.core.util.CaptureLimits.MINUTE_MAX_DIGITS,
+        allowLeadingZero = true,
+    )
 
 internal fun formatTwoDigits(value: Int): String = value.toString().padStart(2, '0')
 

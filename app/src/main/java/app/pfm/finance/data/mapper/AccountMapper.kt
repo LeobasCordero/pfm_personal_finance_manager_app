@@ -21,6 +21,9 @@ fun Account.toEntity(): AccountEntity = AccountEntity(
     minimumMonthlyPaymentMinor = minimumMonthlyPayment?.let { payment ->
         MoneyConverter.toMinorUnits(payment, currency)
     },
+    noInterestPaymentMinor = noInterestPayment?.let { payment ->
+        MoneyConverter.toMinorUnits(payment, currency)
+    },
     cutoffDay = cutoffDay,
     paymentDueDay = paymentDueDay,
     annualInterestRate = annualInterestRate?.toPlainString(),
@@ -41,6 +44,9 @@ fun AccountEntity.toDomain(): Account {
         initialDebt = MoneyConverter.fromMinorUnits(initialDebtMinor, currencyCode),
         currentDebt = MoneyConverter.fromMinorUnits(currentDebtMinor, currencyCode),
         minimumMonthlyPayment = minimumMonthlyPaymentMinor?.let { minor ->
+            MoneyConverter.fromMinorUnits(minor, currencyCode)
+        },
+        noInterestPayment = noInterestPaymentMinor?.let { minor ->
             MoneyConverter.fromMinorUnits(minor, currencyCode)
         },
         cutoffDay = cutoffDay,

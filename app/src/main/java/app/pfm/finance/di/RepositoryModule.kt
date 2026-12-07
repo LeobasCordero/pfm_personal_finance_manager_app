@@ -8,12 +8,14 @@ import app.pfm.finance.data.repository.KeystoreDriveSessionRepository
 import app.pfm.finance.data.repository.RoomAccountRepository
 import app.pfm.finance.data.repository.RoomBackupSnapshotRepository
 import app.pfm.finance.data.repository.RoomCategoryRepository
+import app.pfm.finance.data.repository.RoomDebtStrategyPlanRepository
 import app.pfm.finance.data.repository.RoomSavingsGoalRepository
 import app.pfm.finance.data.repository.RoomTransactionRepository
 import app.pfm.finance.data.repository.RoomTransactionTemplateRepository
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.BackupSnapshotRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.DebtStrategyPlanRepository
 import app.pfm.finance.domain.repository.DriveBackupRepository
 import app.pfm.finance.domain.repository.DriveSessionRepository
 import app.pfm.finance.domain.repository.EducationalReaderRepository
@@ -28,6 +30,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+@Suppress("TooManyFunctions")
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
@@ -84,4 +87,10 @@ abstract class RepositoryModule {
     abstract fun bindDriveBackupRepository(
         impl: GoogleDriveBackupClient,
     ): DriveBackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDebtStrategyPlanRepository(
+        impl: RoomDebtStrategyPlanRepository,
+    ): DebtStrategyPlanRepository
 }

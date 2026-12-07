@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package app.pfm.finance.presentation.accounts
 
 import app.pfm.finance.core.util.CaptureIssue
@@ -12,6 +14,7 @@ import java.math.BigDecimal
 
 private data class ParsedLiabilityDetails(
     val minimumMonthlyPayment: BigDecimal? = null,
+    val noInterestPayment: BigDecimal? = null,
     val cutoffDay: Int? = null,
     val paymentDueDay: Int? = null,
     val annualInterestRate: BigDecimal? = null,
@@ -29,26 +32,35 @@ internal fun applyLiabilityField(
     field: LiabilityField,
     proposed: String,
 ): AccountsUiState = when (field) {
-    LiabilityField.MINIMUM_PAYMENT ->
-        CaptureValidator.sanitizeAmountInput(proposed, current.currency)?.let { sanitized ->
-            current.copy(minimumMonthlyPayment = sanitized, error = null, feedback = null)
-        } ?: current
-
-    LiabilityField.CUTOFF_DAY ->
-        CaptureValidator.sanitizeIntegerInput(proposed, CaptureLimits.DAY_MAX_DIGITS)?.let { sanitized ->
-            current.copy(cutoffDay = sanitized, error = null, feedback = null)
-        } ?: current
-
-    LiabilityField.PAYMENT_DUE_DAY ->
-        CaptureValidator.sanitizeIntegerInput(proposed, CaptureLimits.DAY_MAX_DIGITS)?.let { sanitized ->
-            current.copy(paymentDueDay = sanitized, error = null, feedback = null)
-        } ?: current
-
+    LiabilityField.MINIMUM_PAYMENT -> updateLiabilityAmount(current, proposed) { copy(minimumMonthlyPayment = it) }
+    LiabilityField.NO_INTEREST_PAYMENT -> updateLiabilityAmount(current, proposed) { copy(noInterestPayment = it) }
+    LiabilityField.CUTOFF_DAY -> updateLiabilityDay(current, proposed) { copy(cutoffDay = it) }
+    LiabilityField.PAYMENT_DUE_DAY -> updateLiabilityDay(current, proposed) { copy(paymentDueDay = it) }
     LiabilityField.ANNUAL_INTEREST_RATE ->
         CaptureValidator.sanitizeAmountInput(proposed, CurrencyCode.MXN)?.let { sanitized ->
             current.copy(annualInterestRate = sanitized, error = null, feedback = null)
         } ?: current
 }
+
+private fun updateLiabilityAmount(
+    current: AccountsUiState,
+    proposed: String,
+    apply: AccountsUiState.(String) -> AccountsUiState,
+): AccountsUiState = CaptureValidator.sanitizeAmountInput(proposed, current.currency)
+    ?.let { sanitized -> current.apply(sanitized).copy(error = null, feedback = null) }
+    ?: current
+
+private fun updateLiabilityDay(
+    current: AccountsUiState,
+    proposed: String,
+    apply: AccountsUiState.(String) -> AccountsUiState,
+): AccountsUiState = CaptureValidator.sanitizeBoundedInteger(
+    proposed = proposed,
+    min = CaptureLimits.DAY_OF_MONTH_MIN,
+    max = CaptureLimits.DAY_OF_MONTH_MAX,
+    maxDigits = CaptureLimits.DAY_MAX_DIGITS,
+)?.let { sanitized -> current.apply(sanitized).copy(error = null, feedback = null) }
+    ?: current
 
 internal fun stateForEditing(current: AccountsUiState, account: Account?): AccountsUiState =
     if (account == null) {
@@ -67,6 +79,11 @@ internal fun stateForEditing(current: AccountsUiState, account: Account?): Accou
             lastFour = if (account.type.supportsLastFour) account.lastFourDigits else "",
             minimumMonthlyPayment = if (isLiability) {
                 account.minimumMonthlyPayment?.stripTrailingZeros()?.toPlainString().orEmpty()
+            } else {
+                ""
+            },
+            noInterestPayment = if (isLiability) {
+                account.noInterestPayment?.stripTrailingZeros()?.toPlainString().orEmpty()
             } else {
                 ""
             },
@@ -125,6 +142,7 @@ private fun assembleAccount(
         initialDebt = balances.initialDebt,
         currentDebt = balances.currentDebt,
         minimumMonthlyPayment = liabilityDetails.minimumMonthlyPayment,
+        noInterestPayment = liabilityDetails.noInterestPayment,
         cutoffDay = liabilityDetails.cutoffDay,
         paymentDueDay = liabilityDetails.paymentDueDay,
         annualInterestRate = liabilityDetails.annualInterestRate,
@@ -160,15 +178,17 @@ private fun resolveBalances(
 
 private fun parseLiabilityDetails(state: AccountsUiState): DomainResult<ParsedLiabilityDetails> {
     val minPay = parseOptionalDecimal(state.minimumMonthlyPayment, DomainField.MINIMUM_MONTHLY_PAYMENT)
+    val noIntPay = parseOptionalDecimal(state.noInterestPayment, DomainField.MINIMUM_MONTHLY_PAYMENT)
     val cutoff = parseOptionalDay(state.cutoffDay, DomainField.CUTOFF_DAY)
     val due = parseOptionalDay(state.paymentDueDay, DomainField.PAYMENT_DUE_DAY)
     val rate = parseOptionalDecimal(state.annualInterestRate, DomainField.ANNUAL_INTEREST_RATE)
-    val firstFailure = listOf(minPay, cutoff, due, rate)
+    val firstFailure = listOf(minPay, noIntPay, cutoff, due, rate)
         .filterIsInstance<DomainResult.Failure>()
         .firstOrNull()
     return firstFailure ?: DomainResult.Success(
         ParsedLiabilityDetails(
             minimumMonthlyPayment = (minPay as DomainResult.Success).value,
+            noInterestPayment = (noIntPay as DomainResult.Success).value,
             cutoffDay = (cutoff as DomainResult.Success).value,
             paymentDueDay = (due as DomainResult.Success).value,
             annualInterestRate = (rate as DomainResult.Success).value,

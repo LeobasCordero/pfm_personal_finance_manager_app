@@ -169,19 +169,18 @@ class OptionsViewModelTest : MainDispatcherRule() {
         val viewModel = createViewModel(repository, scheduler)
         advanceUntilIdle()
 
+        val initialLeadDays = viewModel.state.value.leadDays
         viewModel.onLeadDaysChange("31")
-        viewModel.onSaveReminderSettings()
-        advanceUntilIdle()
+        assertEquals(initialLeadDays, viewModel.state.value.leadDays)
 
-        assertFalse(viewModel.state.value.reminderSaved)
-        assertEquals(
-            DomainError.InvalidDayOfMonth(DomainField.REMINDER_LEAD_DAYS),
-            viewModel.state.value.reminderError,
-        )
-        assertTrue(scheduler.calls.isEmpty())
-
-        viewModel.onLeadDaysChange("3")
+        val initialHour = viewModel.state.value.reminderHour
         viewModel.onReminderHourChange("24")
+        assertEquals(initialHour, viewModel.state.value.reminderHour)
+
+        viewModel.onReminderHourChange("60")
+        assertEquals(initialHour, viewModel.state.value.reminderHour)
+
+        viewModel.onReminderHourChange("")
         viewModel.onSaveReminderSettings()
         advanceUntilIdle()
 

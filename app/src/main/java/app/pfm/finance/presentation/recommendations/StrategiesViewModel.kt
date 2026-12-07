@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pfm.finance.domain.model.DebtRecommendationItem
 import app.pfm.finance.domain.model.DebtStrategy
+import app.pfm.finance.domain.model.DebtStrategyStatus
 import app.pfm.finance.domain.model.EducationalArticle
 import app.pfm.finance.domain.model.EducationalReadResult
 import app.pfm.finance.domain.model.EducationalSource
@@ -13,6 +14,7 @@ import app.pfm.finance.domain.model.SavingsSuggestionSummary
 import app.pfm.finance.domain.usecase.GenerateSavingsSuggestionsUseCase
 import app.pfm.finance.domain.usecase.GetDebtPaymentRecommendationsUseCase
 import app.pfm.finance.domain.usecase.GetEducationalSourcesUseCase
+import app.pfm.finance.domain.usecase.ManageDebtStrategyPlanUseCase
 import app.pfm.finance.domain.usecase.ReadEducationalSourceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -46,6 +49,8 @@ data class StrategiesUiState(
     val isLoading: Boolean = true,
     val selectedStrategy: DebtStrategy = DebtStrategy.AVALANCHE,
     val debtRecommendations: List<DebtRecommendationItem> = emptyList(),
+    val activePlanStatus: DebtStrategyStatus? = null,
+    val strategySavedFeedback: Boolean = false,
     val savingsSummary: SavingsSuggestionSummary? = null,
     val educationalSources: List<EducationalSource> = emptyList(),
     val readerState: EducationalReaderUiState = EducationalReaderUiState.Closed,
@@ -53,15 +58,48 @@ data class StrategiesUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class StrategiesViewModel @Inject constructor(
+class StrategiesViewModel private constructor(
     getDebtPaymentRecommendationsUseCase: GetDebtPaymentRecommendationsUseCase,
     generateSavingsSuggestionsUseCase: GenerateSavingsSuggestionsUseCase,
     getEducationalSourcesUseCase: GetEducationalSourcesUseCase,
     private val readEducationalSourceUseCase: ReadEducationalSourceUseCase,
+    private val manageDebtStrategyPlanUseCase: ManageDebtStrategyPlanUseCase?,
+    @Suppress("UnusedPrivateProperty") marker: Unit,
 ) : ViewModel() {
+    @Inject
+    constructor(
+        getDebtPaymentRecommendationsUseCase: GetDebtPaymentRecommendationsUseCase,
+        generateSavingsSuggestionsUseCase: GenerateSavingsSuggestionsUseCase,
+        getEducationalSourcesUseCase: GetEducationalSourcesUseCase,
+        readEducationalSourceUseCase: ReadEducationalSourceUseCase,
+        manageDebtStrategyPlanUseCase: ManageDebtStrategyPlanUseCase,
+    ) : this(
+        getDebtPaymentRecommendationsUseCase = getDebtPaymentRecommendationsUseCase,
+        generateSavingsSuggestionsUseCase = generateSavingsSuggestionsUseCase,
+        getEducationalSourcesUseCase = getEducationalSourcesUseCase,
+        readEducationalSourceUseCase = readEducationalSourceUseCase,
+        manageDebtStrategyPlanUseCase = manageDebtStrategyPlanUseCase,
+        marker = Unit,
+    )
+
+    internal constructor(
+        getDebtPaymentRecommendationsUseCase: GetDebtPaymentRecommendationsUseCase,
+        generateSavingsSuggestionsUseCase: GenerateSavingsSuggestionsUseCase,
+        getEducationalSourcesUseCase: GetEducationalSourcesUseCase,
+        readEducationalSourceUseCase: ReadEducationalSourceUseCase,
+    ) : this(
+        getDebtPaymentRecommendationsUseCase = getDebtPaymentRecommendationsUseCase,
+        generateSavingsSuggestionsUseCase = generateSavingsSuggestionsUseCase,
+        getEducationalSourcesUseCase = getEducationalSourcesUseCase,
+        readEducationalSourceUseCase = readEducationalSourceUseCase,
+        manageDebtStrategyPlanUseCase = null,
+        marker = Unit,
+    )
+
     private val educationalSources: List<EducationalSource> = getEducationalSourcesUseCase()
     private val _selectedStrategy = MutableStateFlow(DebtStrategy.AVALANCHE)
     private val _readerState = MutableStateFlow<EducationalReaderUiState>(EducationalReaderUiState.Closed)
+    private val _strategySaved = MutableStateFlow(false)
     private var readerJob: Job? = null
 
     private val recommendationsFlow = _selectedStrategy.flatMapLatest { strategy ->
@@ -70,15 +108,21 @@ class StrategiesViewModel @Inject constructor(
         }
     }
 
+    private val planStatusFlow = manageDebtStrategyPlanUseCase?.observeStatus() ?: flowOf(null)
+
     val state: StateFlow<StrategiesUiState> = combine(
         recommendationsFlow,
         generateSavingsSuggestionsUseCase(),
         _readerState,
-    ) { (strategy, recommendations), savingsSummary, readerState ->
+        planStatusFlow,
+        _strategySaved,
+    ) { (strategy, recommendations), savingsSummary, readerState, planStatus, strategySaved ->
         StrategiesUiState(
             isLoading = false,
             selectedStrategy = strategy,
             debtRecommendations = recommendations,
+            activePlanStatus = planStatus,
+            strategySavedFeedback = strategySaved,
             savingsSummary = savingsSummary,
             educationalSources = educationalSources,
             readerState = readerState,
@@ -91,6 +135,26 @@ class StrategiesViewModel @Inject constructor(
 
     fun onSelectStrategy(strategy: DebtStrategy) {
         _selectedStrategy.value = strategy
+    }
+
+    fun onActivateStrategy() {
+        val useCase = manageDebtStrategyPlanUseCase ?: return
+        val selected = _selectedStrategy.value
+        viewModelScope.launch {
+            useCase.activateStrategy(selected)
+            _strategySaved.value = true
+        }
+    }
+
+    fun onClearStrategy() {
+        val useCase = manageDebtStrategyPlanUseCase ?: return
+        viewModelScope.launch {
+            useCase.clearStrategy()
+        }
+    }
+
+    fun onConsumeFeedback() {
+        _strategySaved.value = false
     }
 
     fun onOpenEducationalSource(source: EducationalSource) {

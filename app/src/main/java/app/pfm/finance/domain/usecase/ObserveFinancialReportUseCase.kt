@@ -58,7 +58,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
     ): FinancialReport {
         val usdRate = preferences.usdToMxnRate
         val activeAccounts = allAccounts.filter { it.isActive }
-        val (totalLiquidity, totalDebt) = computeAccountTotals(activeAccounts, usdRate)
+        val (totalLiquidity, totalDebt) = computeAccountTotals(activeAccounts, preferences)
 
         val accountsById = allAccounts.associateBy { it.id }
         val categoryNames = categories.associate { it.id to it.name }
@@ -66,7 +66,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
             transactions = transactions,
             accountsById = accountsById,
             categoryNames = categoryNames,
-            usdRate = usdRate,
+            preferences = preferences,
         )
 
         val scaledIncome = aggregation.totalIncomeMxn.setScale(MXN_SCALE, RoundingMode.HALF_UP)
@@ -94,7 +94,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
 
     private fun computeAccountTotals(
         activeAccounts: List<Account>,
-        usdRate: BigDecimal,
+        preferences: AppPreferences,
     ): Pair<BigDecimal, BigDecimal> {
         var totalLiquidity = ZERO_MXN
         var totalDebt = ZERO_MXN
@@ -104,14 +104,14 @@ class ObserveFinancialReportUseCase @Inject constructor(
                 AccountType.CASH,
                 AccountType.INVESTMENT,
                 -> totalLiquidity = totalLiquidity.add(
-                    toMxn(account.currentBalance, account.currency, usdRate),
+                    convertToMxn(account.currentBalance, account.currency, preferences),
                 )
 
                 AccountType.CREDIT_CARD,
                 AccountType.LOAN,
                 AccountType.MORTGAGE,
                 -> totalDebt = totalDebt.add(
-                    toMxn(account.currentDebt, account.currency, usdRate),
+                    convertToMxn(account.currentDebt, account.currency, preferences),
                 )
             }
         }
@@ -123,7 +123,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
         transactions: List<Transaction>,
         accountsById: Map<Long, Account>,
         categoryNames: Map<Long, String>,
-        usdRate: BigDecimal,
+        preferences: AppPreferences,
     ): MovementAggregation {
         var totalIncome = ZERO_MXN
         var totalExpense = ZERO_MXN
@@ -133,7 +133,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
         for (transaction in transactions) {
             val sourceAccount = accountsById[transaction.accountId]
             val currency = sourceAccount?.currency ?: CurrencyCode.MXN
-            val amountMxn = toMxn(transaction.amount, currency, usdRate)
+            val amountMxn = convertToMxn(transaction.amount, currency, preferences)
             val categoryName = categoryNames[transaction.categoryId].orEmpty()
             val targetAccountName = transaction.targetAccountId?.let { accountsById[it]?.name }
 
@@ -203,15 +203,6 @@ class ObserveFinancialReportUseCase @Inject constructor(
                 sharePercent = sharePercent,
             )
         }
-
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdExchangeRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdExchangeRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
-    }
 
     private data class MovementAggregation(
         val totalIncomeMxn: BigDecimal,

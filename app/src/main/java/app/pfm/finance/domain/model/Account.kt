@@ -15,6 +15,7 @@ data class Account(
     val initialDebt: BigDecimal = BigDecimal.ZERO,
     val currentDebt: BigDecimal = BigDecimal.ZERO,
     val minimumMonthlyPayment: BigDecimal? = null,
+    val noInterestPayment: BigDecimal? = null,
     val cutoffDay: Int? = null,
     val paymentDueDay: Int? = null,
     val annualInterestRate: BigDecimal? = null,

@@ -1,5 +1,6 @@
 package app.pfm.finance.domain
 
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
@@ -102,6 +103,9 @@ internal class FakeTransactionRepository(
         transaction: Transaction,
         updatedSource: Account,
         updatedTarget: Account?,
+        pairedTransaction: Transaction?,
+        goalContribution: GoalContribution?,
+        goalCurrency: CurrencyCode?,
     ): Long {
         val assignedId = if (transaction.id == 0L) nextId++ else transaction.id
         val saved = transaction.copy(id = assignedId)
@@ -109,7 +113,12 @@ internal class FakeTransactionRepository(
         if (updatedTarget != null) {
             accountRepository.save(updatedTarget)
         }
-        transactions.value = transactions.value + (assignedId to saved)
+        var updated = transactions.value + (assignedId to saved)
+        if (pairedTransaction != null) {
+            val pairedId = nextId++
+            updated = updated + (pairedId to pairedTransaction.copy(id = pairedId))
+        }
+        transactions.value = updated
         return assignedId
     }
 
@@ -175,13 +184,17 @@ internal class FakePreferencesRepository : PreferencesRepository {
         snapshot: ExchangeRateSnapshot,
         usdToMxnRate: BigDecimal,
         updatedAt: Instant,
+        secondaryAttemptDate: kotlinx.datetime.LocalDate?,
     ) {
         state.value = state.value.copy(
             usdToMxnRate = usdToMxnRate,
             usdPerMxn = snapshot.usdPerMxn,
-            jpyPerMxn = snapshot.jpyPerMxn,
-            cadPerMxn = snapshot.cadPerMxn,
+            jpyPerMxn = snapshot.jpyPerMxn ?: state.value.jpyPerMxn,
+            cadPerMxn = snapshot.cadPerMxn ?: state.value.cadPerMxn,
+            hkdPerMxn = snapshot.hkdPerMxn ?: state.value.hkdPerMxn,
+            sgdPerMxn = snapshot.sgdPerMxn ?: state.value.sgdPerMxn,
             exchangeRateDate = snapshot.date,
+            secondaryRatesLastAttemptDate = secondaryAttemptDate ?: state.value.secondaryRatesLastAttemptDate,
             lastExchangeRateUpdate = updatedAt,
         )
     }
@@ -342,8 +355,15 @@ internal class FakeBackupSnapshotRepository(
 
     override suspend fun validateAndParseSnapshot(payload: String): BackupSnapshot? = parsedSnapshot
 
+    var resetCount: Int = 0
+        private set
+
     override suspend fun restoreSnapshot(snapshot: BackupSnapshot) {
         restoredSnapshots += snapshot
+    }
+
+    override suspend fun resetLocalDatabase() {
+        resetCount++
     }
 }
 

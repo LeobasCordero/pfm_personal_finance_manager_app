@@ -23,6 +23,10 @@ internal fun SavingsGoal.toDto(): SavingsGoalBackupDto = SavingsGoalBackupDto(
     targetDate = targetDate?.toString(),
     isActive = isActive,
     createdAt = createdAt.toString(),
+    reminderEnabled = reminderEnabled,
+    reminderDayOfMonth = reminderDayOfMonth,
+    reminderHour = reminderHour,
+    reminderMinute = reminderMinute,
 )
 
 internal fun SavingsGoalBackupDto.toDomain(): SavingsGoal = SavingsGoal(
@@ -34,6 +38,10 @@ internal fun SavingsGoalBackupDto.toDomain(): SavingsGoal = SavingsGoal(
     targetDate = targetDate?.let { LocalDate.parse(it) },
     isActive = isActive,
     createdAt = Instant.parse(createdAt),
+    reminderEnabled = reminderEnabled,
+    reminderDayOfMonth = reminderDayOfMonth,
+    reminderHour = reminderHour,
+    reminderMinute = reminderMinute,
 )
 
 internal fun GoalContribution.toDto(): GoalContributionBackupDto = GoalContributionBackupDto(
@@ -71,7 +79,7 @@ internal fun TransactionTemplateBackupDto.toDomain(): TransactionTemplate = Tran
     id = id,
     name = name,
     type = TransactionType.valueOf(type),
-    kind = TransactionKind.valueOf(kind),
+    kind = TransactionKind.fromPersisted(kind),
     frequency = TemplateFrequency.valueOf(frequency),
     accountId = accountId,
     targetAccountId = targetAccountId,
@@ -89,7 +97,10 @@ internal fun AppPreferences.toDto(): AppPreferencesBackupDto = AppPreferencesBac
     usdPerMxn = usdPerMxn?.toPlainString(),
     jpyPerMxn = jpyPerMxn?.toPlainString(),
     cadPerMxn = cadPerMxn?.toPlainString(),
+    hkdPerMxn = hkdPerMxn?.toPlainString(),
+    sgdPerMxn = sgdPerMxn?.toPlainString(),
     exchangeRateDate = exchangeRateDate?.toString(),
+    secondaryRatesLastAttemptDate = secondaryRatesLastAttemptDate?.toString(),
     lastExchangeRateUpdate = lastExchangeRateUpdate?.toString(),
     lastReconciledYear = lastReconciledMonth?.year,
     lastReconciledMonth = lastReconciledMonth?.month,
@@ -117,7 +128,10 @@ internal fun AppPreferencesBackupDto.toDomain(): AppPreferences {
         usdPerMxn = usdPerMxn?.let { BigDecimal(it) },
         jpyPerMxn = jpyPerMxn?.let { BigDecimal(it) },
         cadPerMxn = cadPerMxn?.let { BigDecimal(it) },
+        hkdPerMxn = hkdPerMxn?.let { BigDecimal(it) },
+        sgdPerMxn = sgdPerMxn?.let { BigDecimal(it) },
         exchangeRateDate = exchangeRateDate?.let { LocalDate.parse(it) },
+        secondaryRatesLastAttemptDate = secondaryRatesLastAttemptDate?.let { LocalDate.parse(it) },
         lastExchangeRateUpdate = lastExchangeRateUpdate?.let { Instant.parse(it) },
         lastReconciledMonth = reconciledMonth,
         remindersEnabled = remindersEnabled,

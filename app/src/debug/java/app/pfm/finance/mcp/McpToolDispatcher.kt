@@ -164,7 +164,7 @@ class McpToolDispatcher @Inject constructor(
         val amount = arguments.stringOrNull("amount")?.let(::parseBigDecimalOrNull)
         val concept = arguments.stringOrNull("concept")
         val type = arguments.enumOrDefault("type", TransactionType.EXPENSE, TransactionType.entries)
-        val kind = arguments.enumOrDefault("kind", TransactionKind.STANDARD, TransactionKind.entries)
+        val kind = arguments.enumOrDefault("kind", TransactionKind.PURCHASE, TransactionKind.entries)
         val date = parseDateOrDefault(arguments.stringOrNull("date"))
         val targetAccountId = arguments.optionalLongOrNull("targetAccountId")
         val hasInvalidTarget = arguments.containsKey("targetAccountId") &&

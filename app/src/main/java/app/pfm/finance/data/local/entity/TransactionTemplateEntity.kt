@@ -43,7 +43,7 @@ data class TransactionTemplateEntity(
     @ColumnInfo(name = "type")
     val type: String,
     @ColumnInfo(name = "kind")
-    val kind: String = TransactionKind.STANDARD.name,
+    val kind: String = TransactionKind.PURCHASE.name,
     @ColumnInfo(name = "frequency")
     val frequency: String,
     @ColumnInfo(name = "account_id")

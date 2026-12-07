@@ -73,7 +73,7 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
             remainingAmount = remainingAmount,
             isCompleted = isCompleted,
             savingsSummary = savingsSummary,
-            usdToMxnRate = preferences.usdToMxnRate,
+            preferences = preferences,
             today = today,
         )
         return GoalProgress(
@@ -104,11 +104,12 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
         remainingAmount: BigDecimal,
         isCompleted: Boolean,
         savingsSummary: SavingsSuggestionSummary,
-        usdToMxnRate: BigDecimal,
+        preferences: AppPreferences,
         today: LocalDate,
     ): GoalPlan {
         val scale = goal.currency.minorUnitScale
         val viableMxn = savingsSummary.viableSavingsMxn
+        val topCategories = savingsSummary.topExpenseCategories
         val targetDate = goal.targetDate
         return when {
             isCompleted -> GoalPlan(
@@ -116,20 +117,21 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
                 estimatedMonthsToGoal = 0,
                 fitsViableSavings = true,
                 localViableSavingsMxn = viableMxn,
+                topExpenseCategories = topCategories,
             )
             targetDate != null -> buildDeadlinePlan(
                 goal = goal,
                 targetDate = targetDate,
                 remainingAmount = remainingAmount,
                 savingsSummary = savingsSummary,
-                usdToMxnRate = usdToMxnRate,
+                preferences = preferences,
                 today = today,
             )
             else -> buildOpenEndedPlan(
                 goal = goal,
                 remainingAmount = remainingAmount,
-                viableMxn = viableMxn,
-                usdToMxnRate = usdToMxnRate,
+                savingsSummary = savingsSummary,
+                preferences = preferences,
             )
         }
     }
@@ -139,7 +141,7 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
         targetDate: LocalDate,
         remainingAmount: BigDecimal,
         savingsSummary: SavingsSuggestionSummary,
-        usdToMxnRate: BigDecimal,
+        preferences: AppPreferences,
         today: LocalDate,
     ): GoalPlan {
         val monthsRemaining = ((targetDate.year - today.year) * MONTHS_PER_YEAR +
@@ -149,7 +151,7 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
             goal.currency.minorUnitScale,
             RoundingMode.CEILING,
         )
-        val suggestedMxn = toMxn(suggested, goal.currency, usdToMxnRate)
+        val suggestedMxn = convertToMxn(suggested, goal.currency, preferences)
         val fitsViable = if (savingsSummary.isIncomeConfigured) {
             savingsSummary.viableSavingsMxn >= suggestedMxn
         } else {
@@ -160,16 +162,18 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
             estimatedMonthsToGoal = monthsRemaining,
             fitsViableSavings = fitsViable,
             localViableSavingsMxn = savingsSummary.viableSavingsMxn,
+            topExpenseCategories = savingsSummary.topExpenseCategories,
         )
     }
 
     private fun buildOpenEndedPlan(
         goal: SavingsGoal,
         remainingAmount: BigDecimal,
-        viableMxn: BigDecimal,
-        usdToMxnRate: BigDecimal,
+        savingsSummary: SavingsSuggestionSummary,
+        preferences: AppPreferences,
     ): GoalPlan {
-        val viableInGoalCurrency = fromMxn(viableMxn, goal.currency, usdToMxnRate)
+        val viableMxn = savingsSummary.viableSavingsMxn
+        val viableInGoalCurrency = convertFromMxn(viableMxn, goal.currency, preferences)
         return if (viableMxn > BigDecimal.ZERO && viableInGoalCurrency > BigDecimal.ZERO) {
             val suggested = viableInGoalCurrency
                 .coerceAtMost(remainingAmount)
@@ -183,6 +187,7 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
                 estimatedMonthsToGoal = estimatedMonths,
                 fitsViableSavings = true,
                 localViableSavingsMxn = viableMxn,
+                topExpenseCategories = savingsSummary.topExpenseCategories,
             )
         } else {
             GoalPlan(
@@ -190,36 +195,14 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
                 estimatedMonthsToGoal = null,
                 fitsViableSavings = null,
                 localViableSavingsMxn = viableMxn,
+                topExpenseCategories = savingsSummary.topExpenseCategories,
             )
         }
-    }
-
-    private fun toMxn(
-        amount: BigDecimal,
-        currency: CurrencyCode,
-        usdRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> amount.multiply(usdRate).setScale(MXN_SCALE, RoundingMode.HALF_UP)
-        else -> amount.setScale(MXN_SCALE, RoundingMode.HALF_UP)
-    }
-
-    private fun fromMxn(
-        amountMxn: BigDecimal,
-        currency: CurrencyCode,
-        usdRate: BigDecimal,
-    ): BigDecimal = when (currency) {
-        CurrencyCode.USD -> if (usdRate > BigDecimal.ZERO) {
-            amountMxn.divide(usdRate, currency.minorUnitScale, RoundingMode.DOWN)
-        } else {
-            BigDecimal.ZERO.setScale(currency.minorUnitScale, RoundingMode.HALF_UP)
-        }
-        else -> amountMxn.setScale(currency.minorUnitScale, RoundingMode.HALF_UP)
     }
 
     private companion object {
         const val MAX_PERCENT = 100
         const val MONTHS_PER_YEAR = 12
-        val MXN_SCALE: Int = CurrencyCode.MXN.minorUnitScale
         val HUNDRED: BigDecimal = BigDecimal(MAX_PERCENT)
     }
 }

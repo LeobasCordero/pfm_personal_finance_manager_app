@@ -3,6 +3,7 @@ package app.pfm.finance.data.repository
 import androidx.room.withTransaction
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.data.backup.BackupSnapshotSerializer
+import app.pfm.finance.data.local.database.DefaultCategoriesCallback
 import app.pfm.finance.data.local.database.PfmDatabase
 import app.pfm.finance.data.mapper.toDomain
 import app.pfm.finance.data.mapper.toEntity
@@ -58,6 +59,7 @@ class RoomBackupSnapshotRepository @Inject constructor(
         val accountCurrencies = snapshot.accounts.associate { it.id to it.currency }
         val goalCurrencies = snapshot.savingsGoals.associate { it.id to it.currency }
         database.withTransaction {
+            database.debtStrategyPlanDao().deleteAll()
             database.transactionTemplateDao().deleteAll()
             database.savingsGoalDao().deleteAllContributions()
             database.savingsGoalDao().deleteAllGoals()
@@ -85,5 +87,18 @@ class RoomBackupSnapshotRepository @Inject constructor(
             )
         }
         preferencesDataStore.restoreNonSensitivePreferences(snapshot.preferences)
+    }
+
+    override suspend fun resetLocalDatabase() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.debtStrategyPlanDao().deleteAll()
+            database.transactionTemplateDao().deleteAll()
+            database.savingsGoalDao().deleteAllContributions()
+            database.savingsGoalDao().deleteAllGoals()
+            database.transactionDao().deleteAll()
+            database.accountDao().deleteAll()
+            database.categoryDao().deleteAll()
+            database.categoryDao().insertAll(DefaultCategoriesCallback.defaultCategoryEntities())
+        }
     }
 }

@@ -12,7 +12,7 @@ data class TransactionTemplate(
     val id: Long = 0L,
     val name: String,
     val type: TransactionType,
-    val kind: TransactionKind = TransactionKind.STANDARD,
+    val kind: TransactionKind = TransactionKind.PURCHASE,
     val frequency: TemplateFrequency,
     val accountId: Long,
     val targetAccountId: Long? = null,

@@ -66,9 +66,19 @@ class CsvReportExporterTest {
 
     @Test
     fun suggestedFileNameUsesPeriodSlugAndExtension() {
-        assertEquals("pfm-report-2026-12.csv", ReportExportFormat.CSV.suggestedFileName(ReportPeriod.Monthly(2026, 12)))
-        assertEquals("pfm-report-2026.xlsx", ReportExportFormat.XLSX.suggestedFileName(ReportPeriod.Annual(2026)))
-        assertEquals("pfm-report-2026-01.pdf", ReportExportFormat.PDF.suggestedFileName(ReportPeriod.Monthly(2026, 1)))
+        val createdAt = java.time.LocalDateTime.of(2026, 12, 6, 18, 45)
+        assertEquals(
+            "pfm-report-2026-12-20261206-1845.csv",
+            ReportExportFormat.CSV.suggestedFileName(ReportPeriod.Monthly(2026, 12), createdAt),
+        )
+        assertEquals(
+            "pfm-report-2026-20261206-1845.xlsx",
+            ReportExportFormat.XLSX.suggestedFileName(ReportPeriod.Annual(2026), createdAt),
+        )
+        assertEquals(
+            "pfm-report-2026-01-20261206-1845.pdf",
+            ReportExportFormat.PDF.suggestedFileName(ReportPeriod.Monthly(2026, 1), createdAt),
+        )
     }
 
     private fun sampleReport(): FinancialReport = FinancialReport(

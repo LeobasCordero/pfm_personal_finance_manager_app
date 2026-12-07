@@ -13,6 +13,7 @@ import app.pfm.finance.domain.model.DomainResult
 import app.pfm.finance.domain.model.ExchangeRateFetchResult
 import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.usecase.RefreshExchangeRatesUseCase
+import app.pfm.finance.domain.usecase.ResetLocalDatabaseUseCase
 import app.pfm.finance.domain.usecase.UpdatePreferencesUseCase
 import app.pfm.finance.presentation.theme.ThemeMode
 import app.pfm.finance.worker.DriveBackupScheduler
@@ -27,15 +28,50 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel
-class OptionsViewModel @Inject constructor(
+class OptionsViewModel private constructor(
     private val preferencesRepository: PreferencesRepository,
     private val updatePreferencesUseCase: UpdatePreferencesUseCase,
     private val refreshExchangeRatesUseCase: RefreshExchangeRatesUseCase,
     private val reminderScheduler: ReminderScheduler,
     private val driveBackupScheduler: DriveBackupScheduler,
+    private val resetLocalDatabaseUseCase: ResetLocalDatabaseUseCase?,
+    @Suppress("UnusedPrivateProperty") marker: Unit,
 ) : ViewModel() {
+    @Inject
+    constructor(
+        preferencesRepository: PreferencesRepository,
+        updatePreferencesUseCase: UpdatePreferencesUseCase,
+        refreshExchangeRatesUseCase: RefreshExchangeRatesUseCase,
+        reminderScheduler: ReminderScheduler,
+        driveBackupScheduler: DriveBackupScheduler,
+        resetLocalDatabaseUseCase: ResetLocalDatabaseUseCase,
+    ) : this(
+        preferencesRepository = preferencesRepository,
+        updatePreferencesUseCase = updatePreferencesUseCase,
+        refreshExchangeRatesUseCase = refreshExchangeRatesUseCase,
+        reminderScheduler = reminderScheduler,
+        driveBackupScheduler = driveBackupScheduler,
+        resetLocalDatabaseUseCase = resetLocalDatabaseUseCase,
+        marker = Unit,
+    )
+
+    internal constructor(
+        preferencesRepository: PreferencesRepository,
+        updatePreferencesUseCase: UpdatePreferencesUseCase,
+        refreshExchangeRatesUseCase: RefreshExchangeRatesUseCase,
+        reminderScheduler: ReminderScheduler,
+        driveBackupScheduler: DriveBackupScheduler,
+    ) : this(
+        preferencesRepository,
+        updatePreferencesUseCase,
+        refreshExchangeRatesUseCase,
+        reminderScheduler,
+        driveBackupScheduler,
+        null,
+        Unit,
+    )
     private val _state = MutableStateFlow(OptionsUiState())
     val state: StateFlow<OptionsUiState> = _state.asStateFlow()
 
@@ -60,6 +96,8 @@ class OptionsViewModel @Inject constructor(
         val usdPerMxnDisplay = formatRateDisplay(prefs.usdPerMxn)
         val jpyPerMxnDisplay = formatRateDisplay(prefs.jpyPerMxn)
         val cadPerMxnDisplay = formatRateDisplay(prefs.cadPerMxn)
+        val hkdPerMxnDisplay = formatRateDisplay(prefs.hkdPerMxn)
+        val sgdPerMxnDisplay = formatRateDisplay(prefs.sgdPerMxn)
         return if (!hydrated) {
             hydrated = true
             current.copy(
@@ -70,6 +108,8 @@ class OptionsViewModel @Inject constructor(
                 usdPerMxnDisplay = usdPerMxnDisplay,
                 jpyPerMxnDisplay = jpyPerMxnDisplay,
                 cadPerMxnDisplay = cadPerMxnDisplay,
+                hkdPerMxnDisplay = hkdPerMxnDisplay,
+                sgdPerMxnDisplay = sgdPerMxnDisplay,
                 remindersEnabled = prefs.remindersEnabled,
                 leadDays = prefs.paymentReminderLeadDays.toString(),
                 reminderHour = prefs.reminderHour.toString(),
@@ -86,6 +126,8 @@ class OptionsViewModel @Inject constructor(
                 usdPerMxnDisplay = usdPerMxnDisplay,
                 jpyPerMxnDisplay = jpyPerMxnDisplay,
                 cadPerMxnDisplay = cadPerMxnDisplay,
+                hkdPerMxnDisplay = hkdPerMxnDisplay,
+                sgdPerMxnDisplay = sgdPerMxnDisplay,
                 lockOnResumeEnabled = prefs.lockOnResumeEnabled,
             )
         }
@@ -136,7 +178,7 @@ class OptionsViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            when (val result = refreshExchangeRatesUseCase()) {
+            when (val result = refreshExchangeRatesUseCase(forceSecondary = true)) {
                 is ExchangeRateFetchResult.Success -> {
                     val snapshot = result.snapshot
                     _state.update {
@@ -145,8 +187,10 @@ class OptionsViewModel @Inject constructor(
                             usdExchangeRate = deriveUsdToMxnDisplay(snapshot.usdPerMxn),
                             exchangeRateDate = snapshot.date.toString(),
                             usdPerMxnDisplay = formatRateDisplay(snapshot.usdPerMxn),
-                            jpyPerMxnDisplay = formatRateDisplay(snapshot.jpyPerMxn),
-                            cadPerMxnDisplay = formatRateDisplay(snapshot.cadPerMxn),
+                            jpyPerMxnDisplay = formatRateDisplay(snapshot.jpyPerMxn) ?: it.jpyPerMxnDisplay,
+                            cadPerMxnDisplay = formatRateDisplay(snapshot.cadPerMxn) ?: it.cadPerMxnDisplay,
+                            hkdPerMxnDisplay = formatRateDisplay(snapshot.hkdPerMxn) ?: it.hkdPerMxnDisplay,
+                            sgdPerMxnDisplay = formatRateDisplay(snapshot.sgdPerMxn) ?: it.sgdPerMxnDisplay,
                             exchangeRateRefreshSuccess = true,
                             exchangeRateRefreshError = null,
                             preferencesSaved = false,
@@ -238,39 +282,27 @@ class OptionsViewModel @Inject constructor(
 
     fun onLeadDaysChange(proposed: String) {
         _state.update { current ->
-            val sanitized = CaptureValidator.sanitizeIntegerInput(
-                proposed,
-                CaptureLimits.DAY_MAX_DIGITS,
+            val sanitized = CaptureValidator.sanitizeBoundedInteger(
+                proposed = proposed,
+                min = CaptureLimits.REMINDER_LEAD_DAYS_MIN,
+                max = CaptureLimits.REMINDER_LEAD_DAYS_MAX,
+                maxDigits = CaptureLimits.DAY_MAX_DIGITS,
             ) ?: return@update current
-            current.copy(
-                leadDays = sanitized,
-                reminderSaved = false,
-                reminderError = null,
-            )
+            current.copy(leadDays = sanitized, reminderSaved = false, reminderError = null)
         }
     }
 
     fun onReminderHourChange(proposed: String) {
         _state.update { current ->
-            val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.HOUR_MAX_DIGITS)
-                ?: return@update current
-            current.copy(
-                reminderHour = sanitized,
-                reminderSaved = false,
-                reminderError = null,
-            )
+            val sanitized = sanitizeHourInput(proposed) ?: return@update current
+            current.copy(reminderHour = sanitized, reminderSaved = false, reminderError = null)
         }
     }
 
     fun onReminderMinuteChange(proposed: String) {
         _state.update { current ->
-            val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.MINUTE_MAX_DIGITS)
-                ?: return@update current
-            current.copy(
-                reminderMinute = sanitized,
-                reminderSaved = false,
-                reminderError = null,
-            )
+            val sanitized = sanitizeMinuteInput(proposed) ?: return@update current
+            current.copy(reminderMinute = sanitized, reminderSaved = false, reminderError = null)
         }
     }
 
@@ -355,25 +387,15 @@ class OptionsViewModel @Inject constructor(
 
     fun onBackupHourChange(proposed: String) {
         _state.update { current ->
-            val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.HOUR_MAX_DIGITS)
-                ?: return@update current
-            current.copy(
-                backupHour = sanitized,
-                backupSaved = false,
-                backupError = null,
-            )
+            val sanitized = sanitizeHourInput(proposed) ?: return@update current
+            current.copy(backupHour = sanitized, backupSaved = false, backupError = null)
         }
     }
 
     fun onBackupMinuteChange(proposed: String) {
         _state.update { current ->
-            val sanitized = sanitizeTimeDigits(proposed, CaptureLimits.MINUTE_MAX_DIGITS)
-                ?: return@update current
-            current.copy(
-                backupMinute = sanitized,
-                backupSaved = false,
-                backupError = null,
-            )
+            val sanitized = sanitizeMinuteInput(proposed) ?: return@update current
+            current.copy(backupMinute = sanitized, backupSaved = false, backupError = null)
         }
     }
 
@@ -443,8 +465,37 @@ class OptionsViewModel @Inject constructor(
 
     fun onPreviousTutorialStep() {
         _state.update { current ->
-            current.copy(
-                tutorialStep = (current.tutorialStep - 1).coerceAtLeast(0),
+            current.copy(tutorialStep = (current.tutorialStep - 1).coerceAtLeast(0))
+        }
+    }
+
+    fun onResetLocalDatabase() {
+        val useCase = resetLocalDatabaseUseCase ?: return
+        viewModelScope.launch {
+            useCase()
+            _state.update { it.copy(databaseResetSuccess = true) }
+        }
+    }
+
+    fun onConsumeFeedback() {
+        _state.update {
+            it.copy(
+                preferencesSaved = false,
+                exchangeRateRefreshSuccess = false,
+                reminderSaved = false,
+                backupSaved = false,
+                databaseResetSuccess = false,
+            )
+        }
+    }
+
+    fun onDismissError() {
+        _state.update {
+            it.copy(
+                preferencesError = null,
+                exchangeRateRefreshError = null,
+                reminderError = null,
+                backupError = null,
             )
         }
     }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 enum class LiabilityField {
     MINIMUM_PAYMENT,
+    NO_INTEREST_PAYMENT,
     CUTOFF_DAY,
     PAYMENT_DUE_DAY,
     ANNUAL_INTEREST_RATE,
@@ -46,6 +47,8 @@ data class AccountsScreenActions(
     val onEditAccount: (Account) -> Unit,
     val onCancelEdit: () -> Unit,
     val onDeactivateAccount: (Long) -> Unit,
+    val onConsumeFeedback: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 @Immutable
@@ -59,6 +62,7 @@ data class AccountsUiState(
     val initialAmount: String = "",
     val lastFour: String = "",
     val minimumMonthlyPayment: String = "",
+    val noInterestPayment: String = "",
     val cutoffDay: String = "",
     val paymentDueDay: String = "",
     val annualInterestRate: String = "",
@@ -70,6 +74,7 @@ data class AccountsUiState(
     val isLiability: Boolean get() = type.isLiability
 }
 
+@Suppress("TooManyFunctions")
 @HiltViewModel
 class AccountsViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
@@ -113,6 +118,7 @@ class AccountsViewModel @Inject constructor(
                 type = type,
                 lastFour = if (type.supportsLastFour) current.lastFour else "",
                 minimumMonthlyPayment = if (type.isLiability) current.minimumMonthlyPayment else "",
+                noInterestPayment = if (type.isLiability) current.noInterestPayment else "",
                 cutoffDay = if (type.isLiability) current.cutoffDay else "",
                 paymentDueDay = if (type.isLiability) current.paymentDueDay else "",
                 annualInterestRate = if (type.isLiability) current.annualInterestRate else "",
@@ -129,6 +135,10 @@ class AccountsViewModel @Inject constructor(
                 initialAmount = CaptureValidator.alignAmountToCurrency(current.initialAmount, currency),
                 minimumMonthlyPayment = CaptureValidator.alignAmountToCurrency(
                     current.minimumMonthlyPayment,
+                    currency,
+                ),
+                noInterestPayment = CaptureValidator.alignAmountToCurrency(
+                    current.noInterestPayment,
                     currency,
                 ),
                 error = null,
@@ -204,5 +214,13 @@ class AccountsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onConsumeFeedback() {
+        _state.update { it.copy(feedback = null) }
+    }
+
+    fun onDismissError() {
+        _state.update { it.copy(error = null) }
     }
 }

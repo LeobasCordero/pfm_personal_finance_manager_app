@@ -10,6 +10,7 @@ import java.math.BigDecimal
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 
 class DataStorePreferencesRepository @Inject constructor(
     private val preferencesDataStore: AppPreferencesDataStore,
@@ -33,11 +34,13 @@ class DataStorePreferencesRepository @Inject constructor(
         snapshot: ExchangeRateSnapshot,
         usdToMxnRate: BigDecimal,
         updatedAt: Instant,
+        secondaryAttemptDate: LocalDate?,
     ) {
         preferencesDataStore.updateExchangeRateSnapshot(
             snapshot = snapshot,
             usdToMxnRate = usdToMxnRate,
             updatedAt = updatedAt,
+            secondaryAttemptDate = secondaryAttemptDate,
         )
     }
 

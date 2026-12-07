@@ -24,7 +24,7 @@ class PfmTypeConverters {
 
     @TypeConverter
     fun toTransactionKind(value: String?): TransactionKind? = value?.let { raw ->
-        runCatching { TransactionKind.valueOf(raw) }.getOrDefault(TransactionKind.STANDARD)
+        TransactionKind.fromPersisted(raw)
     }
 
     @TypeConverter

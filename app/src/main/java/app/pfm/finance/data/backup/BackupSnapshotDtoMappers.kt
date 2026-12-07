@@ -9,6 +9,7 @@ import app.pfm.finance.domain.model.CategoryType
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.domain.model.TransferLeg
 import java.math.BigDecimal
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -49,6 +50,7 @@ internal fun Account.toDto(): AccountBackupDto = AccountBackupDto(
     initialDebt = initialDebt.toPlainString(),
     currentDebt = currentDebt.toPlainString(),
     minimumMonthlyPayment = minimumMonthlyPayment?.toPlainString(),
+    noInterestPayment = noInterestPayment?.toPlainString(),
     cutoffDay = cutoffDay,
     paymentDueDay = paymentDueDay,
     annualInterestRate = annualInterestRate?.toPlainString(),
@@ -67,6 +69,7 @@ internal fun AccountBackupDto.toDomain(): Account = Account(
     initialDebt = BigDecimal(initialDebt),
     currentDebt = BigDecimal(currentDebt),
     minimumMonthlyPayment = minimumMonthlyPayment?.let { BigDecimal(it) },
+    noInterestPayment = noInterestPayment?.let { BigDecimal(it) },
     cutoffDay = cutoffDay,
     paymentDueDay = paymentDueDay,
     annualInterestRate = annualInterestRate?.let { BigDecimal(it) },
@@ -99,6 +102,9 @@ internal fun Transaction.toDto(): TransactionBackupDto = TransactionBackupDto(
     amount = amount.toPlainString(),
     type = type.name,
     kind = kind.name,
+    transferLeg = transferLeg?.name,
+    transferGroupId = transferGroupId,
+    goalId = goalId,
 )
 
 internal fun TransactionBackupDto.toDomain(): Transaction = Transaction(
@@ -110,5 +116,8 @@ internal fun TransactionBackupDto.toDomain(): Transaction = Transaction(
     concept = concept,
     amount = BigDecimal(amount),
     type = TransactionType.valueOf(type),
-    kind = TransactionKind.valueOf(kind),
+    kind = TransactionKind.fromPersisted(kind),
+    transferLeg = transferLeg?.let { raw -> runCatching { TransferLeg.valueOf(raw) }.getOrNull() },
+    transferGroupId = transferGroupId,
+    goalId = goalId,
 )

@@ -31,9 +31,9 @@ import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.TransactionKind
 import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.presentation.components.BoundedTextField
-import app.pfm.finance.presentation.components.domainErrorText
+import app.pfm.finance.presentation.components.FormattedAmountText
+import app.pfm.finance.presentation.components.movementAmountColor
 import app.pfm.finance.presentation.theme.LedgerSpacing
-import app.pfm.finance.presentation.theme.LedgerType
 
 @Composable
 internal fun TransactionTemplatesSection(
@@ -41,17 +41,16 @@ internal fun TransactionTemplatesSection(
     actions: TemplateActions,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(true) }
     val accountsById = state.accounts.associateBy { it.id }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12),
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4),
         ) {
             Text(
                 text = stringResource(R.string.templates_heading),
@@ -67,7 +66,6 @@ internal fun TransactionTemplatesSection(
         }
         if (expanded) {
             TemplateSaveForm(state = state, actions = actions)
-            TemplateFeedbackMessage(feedback = state.templateFeedback)
             if (state.templates.isEmpty()) {
                 Text(
                     text = stringResource(R.string.templates_empty),
@@ -155,33 +153,6 @@ private fun TemplateFrequencySelector(
     }
 }
 
-@Composable
-private fun TemplateFeedbackMessage(feedback: TemplateFeedback?) {
-    when (feedback) {
-        null -> Unit
-        TemplateFeedback.Saved -> Text(
-            text = stringResource(R.string.templates_saved),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        TemplateFeedback.Applied -> Text(
-            text = stringResource(R.string.templates_applied),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        TemplateFeedback.Deactivated -> Text(
-            text = stringResource(R.string.templates_deactivated),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        is TemplateFeedback.Error -> Text(
-            text = domainErrorText(feedback.error),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TemplateRow(
@@ -192,14 +163,9 @@ private fun TemplateRow(
     onDeactivate: () -> Unit,
 ) {
     val currency = account?.currency ?: CurrencyCode.MXN
-    val currencyLabel = stringResource(currency.labelRes())
     val frequencyLabel = stringResource(template.frequency.labelRes())
     val typeLabel = stringResource(template.type.labelRes())
-    val kindLabel = if (template.kind != TransactionKind.STANDARD) {
-        stringResource(template.kind.labelRes())
-    } else {
-        ""
-    }
+    val kindLabel = stringResource(template.kind.labelRes())
     val dayLabel = template.dayOfMonth?.let {
         stringResource(R.string.templates_day_of_month_badge, it)
     }.orEmpty()
@@ -217,13 +183,10 @@ private fun TemplateRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "$currencyLabel ${template.amount.toPlainString()}",
-            style = LedgerType.amount.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-            ),
+        FormattedAmountText(
+            currency = currency,
+            amount = template.amount,
+            color = movementAmountColor(template.type),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
             TextButton(onClick = onPrefill) {
@@ -240,10 +203,12 @@ private fun TemplateRow(
 }
 
 internal fun TransactionKind.labelRes(): Int = when (this) {
-    TransactionKind.STANDARD -> R.string.transaction_kind_standard
+    TransactionKind.PURCHASE -> R.string.transaction_kind_purchase
     TransactionKind.SALE -> R.string.transaction_kind_sale
     TransactionKind.BONUS -> R.string.transaction_kind_bonus
     TransactionKind.LOAN -> R.string.transaction_kind_loan
+    TransactionKind.CREDIT -> R.string.transaction_kind_credit
+    TransactionKind.DONATION -> R.string.transaction_kind_donation
 }
 
 internal fun TemplateFrequency.labelRes(): Int = when (this) {

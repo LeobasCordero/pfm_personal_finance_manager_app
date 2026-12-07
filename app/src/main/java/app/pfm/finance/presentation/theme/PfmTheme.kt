@@ -5,7 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -42,6 +46,27 @@ private val carbonScheme = lightColorScheme(
     outline = LedgerPalette.carbonRule,
 )
 
+@Immutable
+data class LedgerSemanticColors(
+    val chargeRed: Color,
+    val incomeGreen: Color,
+    val partialOrange: Color,
+)
+
+private val lightSemanticColors = LedgerSemanticColors(
+    chargeRed = LedgerPalette.lightChargeRed,
+    incomeGreen = LedgerPalette.lightIncomeGreen,
+    partialOrange = LedgerPalette.lightPartialOrange,
+)
+
+private val darkSemanticColors = LedgerSemanticColors(
+    chargeRed = LedgerPalette.darkChargeRed,
+    incomeGreen = LedgerPalette.darkIncomeGreen,
+    partialOrange = LedgerPalette.darkPartialOrange,
+)
+
+val LocalLedgerSemanticColors = staticCompositionLocalOf { lightSemanticColors }
+
 @Composable
 fun PfmTheme(
     themeMode: ThemeMode,
@@ -51,6 +76,11 @@ fun PfmTheme(
         ThemeMode.Paper -> paperScheme
         ThemeMode.Ink -> inkScheme
         ThemeMode.Carbon -> carbonScheme
+    }
+    val semanticColors = if (themeMode == ThemeMode.Ink) {
+        darkSemanticColors
+    } else {
+        lightSemanticColors
     }
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -62,9 +92,11 @@ fun PfmTheme(
             controller.isAppearanceLightNavigationBars = lightBars
         }
     }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = LedgerType.typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalLedgerSemanticColors provides semanticColors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = LedgerType.typography,
+            content = content,
+        )
+    }
 }

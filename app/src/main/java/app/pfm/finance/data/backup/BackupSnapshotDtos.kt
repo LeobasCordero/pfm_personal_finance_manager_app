@@ -28,6 +28,7 @@ internal data class AccountBackupDto(
     val initialDebt: String,
     val currentDebt: String,
     val minimumMonthlyPayment: String? = null,
+    val noInterestPayment: String? = null,
     val cutoffDay: Int? = null,
     val paymentDueDay: Int? = null,
     val annualInterestRate: String? = null,
@@ -54,6 +55,9 @@ internal data class TransactionBackupDto(
     val amount: String,
     val type: String,
     val kind: String,
+    val transferLeg: String? = null,
+    val transferGroupId: String? = null,
+    val goalId: Long? = null,
 )
 
 @Serializable
@@ -66,6 +70,10 @@ internal data class SavingsGoalBackupDto(
     val targetDate: String? = null,
     val isActive: Boolean,
     val createdAt: String,
+    val reminderEnabled: Boolean = false,
+    val reminderDayOfMonth: Int? = null,
+    val reminderHour: Int? = null,
+    val reminderMinute: Int? = null,
 )
 
 @Serializable
@@ -101,7 +109,10 @@ internal data class AppPreferencesBackupDto(
     val usdPerMxn: String? = null,
     val jpyPerMxn: String? = null,
     val cadPerMxn: String? = null,
+    val hkdPerMxn: String? = null,
+    val sgdPerMxn: String? = null,
     val exchangeRateDate: String? = null,
+    val secondaryRatesLastAttemptDate: String? = null,
     val lastExchangeRateUpdate: String? = null,
     val lastReconciledYear: Int? = null,
     val lastReconciledMonth: Int? = null,

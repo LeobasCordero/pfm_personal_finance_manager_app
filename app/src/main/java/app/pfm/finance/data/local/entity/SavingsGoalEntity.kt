@@ -25,4 +25,12 @@ data class SavingsGoalEntity(
     val isActive: Boolean,
     @ColumnInfo(name = "created_at_epoch_millis")
     val createdAt: Instant,
+    @ColumnInfo(name = "reminder_enabled", defaultValue = "0")
+    val reminderEnabled: Boolean = false,
+    @ColumnInfo(name = "reminder_day_of_month")
+    val reminderDayOfMonth: Int? = null,
+    @ColumnInfo(name = "reminder_hour")
+    val reminderHour: Int? = null,
+    @ColumnInfo(name = "reminder_minute")
+    val reminderMinute: Int? = null,
 )

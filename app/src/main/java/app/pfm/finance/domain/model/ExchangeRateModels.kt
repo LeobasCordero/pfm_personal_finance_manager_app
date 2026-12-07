@@ -14,8 +14,10 @@ data class ExchangeRateSnapshot(
     val base: String,
     val date: LocalDate,
     val usdPerMxn: BigDecimal,
-    val jpyPerMxn: BigDecimal,
-    val cadPerMxn: BigDecimal,
+    val jpyPerMxn: BigDecimal? = null,
+    val cadPerMxn: BigDecimal? = null,
+    val hkdPerMxn: BigDecimal? = null,
+    val sgdPerMxn: BigDecimal? = null,
 )
 
 sealed interface ExchangeRateFetchResult {

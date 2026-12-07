@@ -7,4 +7,5 @@ interface BackupSnapshotRepository {
     suspend fun exportSnapshotJson(now: Instant): String
     suspend fun validateAndParseSnapshot(payload: String): BackupSnapshot?
     suspend fun restoreSnapshot(snapshot: BackupSnapshot)
+    suspend fun resetLocalDatabase()
 }

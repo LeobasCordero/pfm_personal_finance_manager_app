@@ -108,4 +108,7 @@ private fun buildOptionsActions(viewModel: OptionsViewModel): OptionsActions = O
     onCloseTutorial = viewModel::onCloseTutorial,
     onNextTutorialStep = viewModel::onNextTutorialStep,
     onPreviousTutorialStep = viewModel::onPreviousTutorialStep,
+    onResetLocalDatabase = viewModel::onResetLocalDatabase,
+    onConsumeFeedback = viewModel::onConsumeFeedback,
+    onDismissError = viewModel::onDismissError,
 )

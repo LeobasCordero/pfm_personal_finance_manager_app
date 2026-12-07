@@ -28,6 +28,8 @@ data class AccountEntity(
     val currentDebtMinor: Long,
     @ColumnInfo(name = "minimum_monthly_payment_minor")
     val minimumMonthlyPaymentMinor: Long?,
+    @ColumnInfo(name = "no_interest_payment_minor")
+    val noInterestPaymentMinor: Long? = null,
     @ColumnInfo(name = "cutoff_day")
     val cutoffDay: Int?,
     @ColumnInfo(name = "payment_due_day")

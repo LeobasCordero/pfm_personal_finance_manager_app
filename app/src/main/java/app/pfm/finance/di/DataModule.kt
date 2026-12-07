@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import app.pfm.finance.data.local.dao.AccountDao
 import app.pfm.finance.data.local.dao.CategoryDao
+import app.pfm.finance.data.local.dao.DebtStrategyPlanDao
 import app.pfm.finance.data.local.dao.SavingsGoalDao
 import app.pfm.finance.data.local.dao.TransactionDao
 import app.pfm.finance.data.local.dao.TransactionTemplateDao
@@ -38,6 +39,7 @@ object DataModule {
     ).addMigrations(
         PfmDatabaseMigrations.MIGRATION_1_2,
         PfmDatabaseMigrations.MIGRATION_2_3,
+        PfmDatabaseMigrations.MIGRATION_3_4,
     )
         .addCallback(DefaultCategoriesCallback())
         .build()
@@ -57,6 +59,10 @@ object DataModule {
     @Provides
     fun provideTransactionTemplateDao(database: PfmDatabase): TransactionTemplateDao =
         database.transactionTemplateDao()
+
+    @Provides
+    fun provideDebtStrategyPlanDao(database: PfmDatabase): DebtStrategyPlanDao =
+        database.debtStrategyPlanDao()
 
     @Provides
     @Singleton

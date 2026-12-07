@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
@@ -25,7 +27,7 @@ import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.presentation.components.BoundedTextField
 import app.pfm.finance.presentation.components.IntegerRangeField
 import app.pfm.finance.presentation.components.LastFourDigitsField
-import app.pfm.finance.presentation.components.domainErrorText
+import app.pfm.finance.presentation.components.currencyLabelRes
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 
@@ -78,7 +80,6 @@ internal fun AccountFormSection(
             LiabilityFieldsSection(state = state, onFieldChange = actions.onLiabilityFieldChange)
         }
         AccountFormButtons(state = state, actions = actions)
-        AccountFormFeedback(state = state)
     }
 }
 
@@ -123,7 +124,7 @@ private fun AccountCurrencySelector(
                 FilterChip(
                     selected = currency == selected,
                     onClick = { onSelect(currency) },
-                    label = { Text(stringResource(currency.labelRes())) },
+                    label = { Text(stringResource(currency.currencyLabelRes())) },
                 )
             }
         }
@@ -141,6 +142,12 @@ private fun LiabilityFieldsSection(
             label = stringResource(R.string.accounts_minimum_payment),
             currency = state.currency,
             onValueChange = { onFieldChange(LiabilityField.MINIMUM_PAYMENT, it) },
+        )
+        AccountAmountInput(
+            value = state.noInterestPayment,
+            label = stringResource(R.string.accounts_no_interest_payment),
+            currency = state.currency,
+            onValueChange = { onFieldChange(LiabilityField.NO_INTEREST_PAYMENT, it) },
         )
         IntegerRangeField(
             value = state.cutoffDay,
@@ -174,7 +181,7 @@ private fun AccountAmountInput(
     onValueChange: (String) -> Unit,
     showCurrencyPrefix: Boolean = true,
 ) {
-    val currencyLabel = stringResource(currency.labelRes())
+    val currencyLabel = stringResource(currency.currencyLabelRes())
     OutlinedTextField(
         value = value,
         onValueChange = { proposed ->
@@ -186,7 +193,14 @@ private fun AccountAmountInput(
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
         prefix = if (showCurrencyPrefix) {
-            { Text(currencyLabel) }
+            {
+                Text(
+                    text = currencyLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            }
         } else {
             null
         },
@@ -236,29 +250,6 @@ private fun AccountFormButtons(
     }
 }
 
-@Composable
-private fun AccountFormFeedback(state: AccountsUiState) {
-    val error = state.error
-    val feedback = state.feedback
-    if (error != null) {
-        Text(
-            text = domainErrorText(error),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-    } else if (feedback != null) {
-        val messageRes = when (feedback) {
-            AccountsFeedback.SAVED -> R.string.accounts_saved
-            AccountsFeedback.DEACTIVATED -> R.string.accounts_deactivated
-        }
-        Text(
-            text = stringResource(messageRes),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
 internal fun AccountType.labelRes(): Int = when (this) {
     AccountType.DEBIT -> R.string.account_type_debit
     AccountType.CREDIT_CARD -> R.string.account_type_credit_card
@@ -266,11 +257,4 @@ internal fun AccountType.labelRes(): Int = when (this) {
     AccountType.MORTGAGE -> R.string.account_type_mortgage
     AccountType.INVESTMENT -> R.string.account_type_investment
     AccountType.CASH -> R.string.account_type_cash
-}
-
-internal fun CurrencyCode.labelRes(): Int = when (this) {
-    CurrencyCode.MXN -> R.string.currency_mxn
-    CurrencyCode.USD -> R.string.currency_usd
-    CurrencyCode.JPY -> R.string.currency_jpy
-    CurrencyCode.CAD -> R.string.currency_cad
 }

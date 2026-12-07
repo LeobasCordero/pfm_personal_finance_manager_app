@@ -70,4 +70,26 @@ class CaptureValidatorTest {
         assertNull(CaptureValidator.validateLastFour("1234"))
         assertNull(CaptureValidator.validateLastFour(""))
     }
+
+    @Test
+    fun boundedIntegerRejectsOutOfRangeHoursMinutesAndDays() {
+        assertEquals("0", CaptureValidator.sanitizeBoundedInteger("0", 0, 23, 2, allowLeadingZero = true))
+        assertEquals("09", CaptureValidator.sanitizeBoundedInteger("09", 0, 23, 2, allowLeadingZero = true))
+        assertEquals("23", CaptureValidator.sanitizeBoundedInteger("23", 0, 23, 2, allowLeadingZero = true))
+        assertNull(CaptureValidator.sanitizeBoundedInteger("24", 0, 23, 2, allowLeadingZero = true))
+        assertNull(CaptureValidator.sanitizeBoundedInteger("60", 0, 23, 2, allowLeadingZero = true))
+        assertEquals("59", CaptureValidator.sanitizeBoundedInteger("59", 0, 59, 2, allowLeadingZero = true))
+        assertNull(CaptureValidator.sanitizeBoundedInteger("60", 0, 59, 2, allowLeadingZero = true))
+        assertNull(CaptureValidator.sanitizeBoundedInteger("0", 1, 31, 2))
+        assertEquals("31", CaptureValidator.sanitizeBoundedInteger("31", 1, 31, 2))
+        assertNull(CaptureValidator.sanitizeBoundedInteger("32", 1, 31, 2))
+    }
+
+    @Test
+    fun hkdAndSgdSupportTwoDecimals() {
+        assertEquals("125.50", CaptureValidator.sanitizeAmountInput("125.50", CurrencyCode.HKD))
+        assertNull(CaptureValidator.sanitizeAmountInput("125.505", CurrencyCode.HKD))
+        assertEquals("88.25", CaptureValidator.sanitizeAmountInput("88.25", CurrencyCode.SGD))
+        assertNull(CaptureValidator.sanitizeAmountInput("88.255", CurrencyCode.SGD))
+    }
 }
