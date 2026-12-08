@@ -64,11 +64,13 @@ data class ReportExportLabels(
     val incomeTypeLabel: String,
     val expenseTypeLabel: String,
     val transferTypeLabel: String,
+    val savingsTypeLabel: String = "Ahorro",
 ) {
     internal fun transactionTypeLabel(type: TransactionType): String = when (type) {
         TransactionType.INCOME -> incomeTypeLabel
         TransactionType.EXPENSE -> expenseTypeLabel
         TransactionType.TRANSFER -> transferTypeLabel
+        TransactionType.SAVINGS -> savingsTypeLabel
     }
 }
 

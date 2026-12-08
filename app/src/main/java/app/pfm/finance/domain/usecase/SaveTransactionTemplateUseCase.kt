@@ -40,7 +40,10 @@ class SaveTransactionTemplateUseCase @Inject constructor(
                     name = trimmedName,
                     concept = trimmedConcept,
                     dayOfMonth = normalizedDay,
-                    targetAccountId = if (template.type == TransactionType.TRANSFER) {
+                    targetAccountId = if (
+                        template.type == TransactionType.TRANSFER ||
+                        template.type == TransactionType.SAVINGS
+                    ) {
                         template.targetAccountId
                     } else {
                         null
@@ -107,7 +110,7 @@ class SaveTransactionTemplateUseCase @Inject constructor(
     }
 
     private suspend fun validateTargetAccount(template: TransactionTemplate): DomainError? {
-        if (template.type != TransactionType.TRANSFER) {
+        if (template.type != TransactionType.TRANSFER && template.type != TransactionType.SAVINGS) {
             return null
         }
         val targetId = template.targetAccountId

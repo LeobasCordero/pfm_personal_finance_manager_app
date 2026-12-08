@@ -13,6 +13,7 @@ import app.pfm.finance.domain.usecase.ObserveFinancialChartsUseCase
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -193,6 +194,67 @@ class ObserveFinancialChartsUseCaseTest {
         assertEquals(BigDecimal("10000.00"), data.balanceVsDebt.liquidityMxn)
         assertEquals(BigDecimal("6000.00"), data.balanceVsDebt.debtMxn)
         assertEquals(BigDecimal("4000.00"), data.balanceVsDebt.netWorthMxn)
+    }
+
+    @Test
+    fun singleMonthRangeBuildsDailyCashFlowAndExcludesSavings() = runTest {
+        val debit = saveAccount("Debit", AccountType.DEBIT, CurrencyCode.MXN)
+        val vault = saveAccount("Vault", AccountType.INVESTMENT, CurrencyCode.MXN)
+        val incomeCat = saveCategory("Salary", CategoryType.INCOME)
+        val foodCat = saveCategory("Food", CategoryType.EXPENSE)
+
+        record(LocalDate(2026, 4, 1), debit, null, incomeCat, "Pay", "8000.00", TransactionType.INCOME)
+        record(LocalDate(2026, 4, 10), debit, null, foodCat, "Lunch", "350.00", TransactionType.EXPENSE)
+        record(LocalDate(2026, 4, 10), debit, vault, foodCat, "Save", "1000.00", TransactionType.SAVINGS)
+        record(LocalDate(2026, 3, 25), debit, null, foodCat, "Prior month", "500.00", TransactionType.EXPENSE)
+
+        val data = useCase(ChartRange.SINGLE_MONTH, YearMonthKey(year = 2026, month = 4)).first()
+
+        assertEquals(1, data.monthlyCashFlow.size)
+        assertEquals(30, data.dailyCashFlow.size)
+        assertEquals(BigDecimal("8000.00"), data.dailyCashFlow[0].incomeMxn)
+        assertEquals(BigDecimal("0.00"), data.dailyCashFlow[0].expenseMxn)
+        assertEquals(BigDecimal("350.00"), data.dailyCashFlow[9].expenseMxn)
+        assertEquals(1, data.topExpenseCategories.size)
+        assertEquals(BigDecimal("350.00"), data.topExpenseCategories.single().amountMxn)
+    }
+
+    @Test
+    fun projectionIsLockedUnderThreeMonthsAndUnlockedAtThreeOrMoreMonths() = runTest {
+        val debit = saveAccount("Debit", AccountType.DEBIT, CurrencyCode.MXN)
+        val incomeCat = saveCategory("Salary", CategoryType.INCOME)
+        val foodCat = saveCategory("Food", CategoryType.EXPENSE)
+
+        record(LocalDate(2026, 1, 15), debit, null, incomeCat, "Jan", "9000.00", TransactionType.INCOME)
+        record(LocalDate(2026, 1, 20), debit, null, foodCat, "Jan exp", "3000.00", TransactionType.EXPENSE)
+        record(LocalDate(2026, 2, 15), debit, null, incomeCat, "Feb", "9000.00", TransactionType.INCOME)
+        record(LocalDate(2026, 2, 20), debit, null, foodCat, "Feb exp", "3000.00", TransactionType.EXPENSE)
+
+        val locked = assertNotNull(
+            useCase(ChartRange.SIX_MONTHS, YearMonthKey(year = 2026, month = 3)).first().projection,
+        )
+        assertFalse(locked.isUnlocked)
+        assertEquals(2, locked.recordedMonths)
+        assertTrue(locked.projectedPoints.isEmpty())
+
+        record(LocalDate(2026, 3, 15), debit, null, incomeCat, "Mar", "9000.00", TransactionType.INCOME)
+        record(LocalDate(2026, 3, 20), debit, null, foodCat, "Mar exp", "3000.00", TransactionType.EXPENSE)
+
+        val unlocked = assertNotNull(
+            useCase(ChartRange.SIX_MONTHS, YearMonthKey(year = 2026, month = 3)).first().projection,
+        )
+        assertTrue(unlocked.isUnlocked)
+        assertEquals(3, unlocked.recordedMonths)
+        assertEquals(BigDecimal("9000.00"), unlocked.avgMonthlyIncomeMxn)
+        assertEquals(BigDecimal("3000.00"), unlocked.avgMonthlyExpenseMxn)
+        assertEquals(BigDecimal("6000.00"), unlocked.avgMonthlyNetMxn)
+        assertEquals(BigDecimal("18000.00"), unlocked.projected3MonthsNetMxn)
+        assertEquals(BigDecimal("36000.00"), unlocked.projected6MonthsNetMxn)
+        assertEquals(6, unlocked.projectedPoints.size)
+        assertEquals(YearMonthKey(2026, 4), unlocked.projectedPoints.first().month)
+        assertEquals(BigDecimal("6000.00"), unlocked.projectedPoints.first().projectedCumulativeNetMxn)
+        assertEquals(YearMonthKey(2026, 9), unlocked.projectedPoints.last().month)
+        assertEquals(BigDecimal("36000.00"), unlocked.projectedPoints.last().projectedCumulativeNetMxn)
     }
 
     private suspend fun saveCategory(name: String, type: CategoryType): Long =

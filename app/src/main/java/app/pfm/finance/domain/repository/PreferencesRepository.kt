@@ -1,5 +1,6 @@
 package app.pfm.finance.domain.repository
 
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.ExchangeRateSnapshot
@@ -24,4 +25,5 @@ interface PreferencesRepository {
     suspend fun updateReminderSettings(enabled: Boolean, leadDays: Int, hour: Int, minute: Int)
     suspend fun updateBackupSchedule(enabled: Boolean, hour: Int, minute: Int)
     suspend fun updateLockOnResume(enabled: Boolean)
+    suspend fun updatePreferredCurrency(currency: CurrencyCode)
 }

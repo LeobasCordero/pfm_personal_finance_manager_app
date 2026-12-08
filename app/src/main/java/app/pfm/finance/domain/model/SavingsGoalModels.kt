@@ -6,6 +6,11 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
+enum class GoalKind {
+    GOAL,
+    SAVINGS,
+}
+
 data class SavingsGoal(
     val id: Long = 0L,
     val name: String,
@@ -19,6 +24,7 @@ data class SavingsGoal(
     val reminderDayOfMonth: Int? = null,
     val reminderHour: Int? = null,
     val reminderMinute: Int? = null,
+    val kind: GoalKind = GoalKind.GOAL,
 )
 
 data class GoalContribution(
@@ -27,6 +33,10 @@ data class GoalContribution(
     val date: LocalDate,
     val amount: BigDecimal,
     val note: String = "",
+    val currency: CurrencyCode = CurrencyCode.MXN,
+    val convertedAmount: BigDecimal? = null,
+    val accountId: Long? = null,
+    val transactionId: Long? = null,
 )
 
 data class GoalPlan(
@@ -46,4 +56,8 @@ data class GoalProgress(
     val needsContributionThisMonth: Boolean,
     val plan: GoalPlan,
     val contributions: List<GoalContribution>,
+    val savedInPreferredCurrency: BigDecimal = savedAmount,
+    val targetInPreferredCurrency: BigDecimal = goal.targetAmount,
+    val remainingInPreferredCurrency: BigDecimal = remainingAmount,
+    val preferredCurrency: CurrencyCode = goal.currency,
 )

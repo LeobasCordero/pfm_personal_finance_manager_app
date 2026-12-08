@@ -51,6 +51,7 @@ internal fun applyPrefillFromTemplate(
         targetAccountId = resolvedTargetId,
         selectedCurrency = currency,
         selectedCategoryId = resolvedCategoryId,
+        selectedGoalId = if (template.type == TransactionType.SAVINGS) current.selectedGoalId else null,
         concept = CaptureValidator.sanitizeBoundedText(template.concept, CaptureLimits.CONCEPT_MAX),
         amount = CaptureValidator.alignAmountToCurrency(template.amount.toPlainString(), currency),
         error = null,
@@ -83,7 +84,7 @@ internal fun buildTemplateFromState(state: TransactionEntryUiState): ParsedTempl
                 kind = state.selectedKind,
                 frequency = state.templateFrequency,
                 accountId = accountId,
-                targetAccountId = if (state.type == TransactionType.TRANSFER) {
+                targetAccountId = if (state.type.requiresTargetAccount()) {
                     state.targetAccountId
                 } else {
                     null

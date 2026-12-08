@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -89,18 +88,10 @@ fun TransactionEntryScreen(
     TransactionFeedbackEffects(state = state, actions = actions)
 
     Column(modifier = modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text(stringResource(R.string.entry_tab_movement)) },
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text(stringResource(R.string.entry_tab_templates)) },
-            )
-        }
+        TransactionEntryTabs(
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTab = it },
+        )
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -108,35 +99,64 @@ fun TransactionEntryScreen(
                 .padding(bottom = LedgerSpacing.s24),
             verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
         ) {
-            if (selectedTab == 0) {
-                Text(
-                    text = stringResource(R.string.entry_heading),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(top = LedgerSpacing.s16),
-                )
-                TransactionFormSection(
-                    state = state,
-                    actions = actions.copy(onOpenTemplates = { selectedTab = 1 }),
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                TransactionListSection(
-                    state = state,
-                    onFilterAction = actions.onFilterAction,
-                    onClearFilters = actions.onClearFilters,
-                )
-            } else {
-                TransactionTemplatesSection(
-                    state = state,
-                    actions = actions.templates.copy(
-                        onPrefill = { template ->
-                            actions.templates.onPrefill(template)
-                            selectedTab = 0
-                        },
-                    ),
-                    modifier = Modifier.padding(top = LedgerSpacing.s16),
-                )
+            when (selectedTab) {
+                0 -> {
+                    Text(
+                        text = stringResource(R.string.entry_heading),
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(top = LedgerSpacing.s16),
+                    )
+                    TransactionFormSection(
+                        state = state,
+                        actions = actions.copy(onOpenTemplates = { selectedTab = 2 }),
+                    )
+                }
+                1 -> {
+                    TransactionListSection(
+                        state = state,
+                        onFilterAction = actions.onFilterAction,
+                        onClearFilters = actions.onClearFilters,
+                        modifier = Modifier.padding(top = LedgerSpacing.s16),
+                    )
+                }
+                else -> {
+                    TransactionTemplatesSection(
+                        state = state,
+                        actions = actions.templates.copy(
+                            onPrefill = { template ->
+                                actions.templates.onPrefill(template)
+                                selectedTab = 0
+                            },
+                        ),
+                        modifier = Modifier.padding(top = LedgerSpacing.s16),
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TransactionEntryTabs(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    PrimaryTabRow(selectedTabIndex = selectedTab) {
+        Tab(
+            selected = selectedTab == 0,
+            onClick = { onSelectTab(0) },
+            text = { Text(stringResource(R.string.entry_tab_movement)) },
+        )
+        Tab(
+            selected = selectedTab == 1,
+            onClick = { onSelectTab(1) },
+            text = { Text(stringResource(R.string.entry_tab_movements)) },
+        )
+        Tab(
+            selected = selectedTab == 2,
+            onClick = { onSelectTab(2) },
+            text = { Text(stringResource(R.string.entry_tab_templates)) },
+        )
     }
 }
 

@@ -103,7 +103,9 @@ class ObserveDashboardSummaryUseCase @Inject constructor(
                     )
                 }
 
-                TransactionType.TRANSFER -> Unit
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> Unit
             }
         }
 

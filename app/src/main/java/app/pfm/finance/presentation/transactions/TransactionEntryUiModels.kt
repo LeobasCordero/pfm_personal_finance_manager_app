@@ -66,6 +66,7 @@ data class TransactionEntryActions(
 @Immutable
 data class TransactionEntryUiState(
     val accounts: List<Account> = emptyList(),
+    val allAccounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
     val templates: List<TransactionTemplate> = emptyList(),

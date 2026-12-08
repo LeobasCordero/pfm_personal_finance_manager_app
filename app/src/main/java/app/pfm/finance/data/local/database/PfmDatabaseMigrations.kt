@@ -107,4 +107,14 @@ object PfmDatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `savings_goals` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'GOAL'")
+            db.execSQL("ALTER TABLE `goal_contributions` ADD COLUMN `currency` TEXT NOT NULL DEFAULT 'MXN'")
+            db.execSQL("ALTER TABLE `goal_contributions` ADD COLUMN `converted_amount_minor_units` INTEGER")
+            db.execSQL("ALTER TABLE `goal_contributions` ADD COLUMN `account_id` INTEGER")
+            db.execSQL("ALTER TABLE `goal_contributions` ADD COLUMN `transaction_id` INTEGER")
+        }
+    }
 }

@@ -28,7 +28,7 @@ import app.pfm.finance.data.local.entity.TransactionTemplateEntity
         TransactionTemplateEntity::class,
         DebtStrategyPlanEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(PfmTypeConverters::class)

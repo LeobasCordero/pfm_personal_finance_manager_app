@@ -3,6 +3,7 @@ package app.pfm.finance.domain.usecase
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.domain.model.Account
+import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.DomainResult
@@ -12,21 +13,39 @@ import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.model.TransferLeg
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
+import app.pfm.finance.domain.repository.PreferencesRepository
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
 import java.math.BigDecimal
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 class AddTransactionUseCase private constructor(
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
     private val savingsGoalRepository: SavingsGoalRepository?,
+    private val preferencesRepository: PreferencesRepository?,
     @Suppress("UnusedPrivateProperty") marker: Unit,
 ) {
     @Inject
     constructor(
+        accountRepository: AccountRepository,
+        categoryRepository: CategoryRepository,
+        transactionRepository: TransactionRepository,
+        savingsGoalRepository: SavingsGoalRepository,
+        preferencesRepository: PreferencesRepository,
+    ) : this(
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        transactionRepository = transactionRepository,
+        savingsGoalRepository = savingsGoalRepository,
+        preferencesRepository = preferencesRepository,
+        marker = Unit,
+    )
+
+    internal constructor(
         accountRepository: AccountRepository,
         categoryRepository: CategoryRepository,
         transactionRepository: TransactionRepository,
@@ -36,6 +55,7 @@ class AddTransactionUseCase private constructor(
         categoryRepository = categoryRepository,
         transactionRepository = transactionRepository,
         savingsGoalRepository = savingsGoalRepository,
+        preferencesRepository = null,
         marker = Unit,
     )
 
@@ -48,6 +68,7 @@ class AddTransactionUseCase private constructor(
         categoryRepository = categoryRepository,
         transactionRepository = transactionRepository,
         savingsGoalRepository = null,
+        preferencesRepository = null,
         marker = Unit,
     )
     suspend operator fun invoke(transaction: Transaction): DomainResult<Long> {
@@ -108,7 +129,7 @@ class AddTransactionUseCase private constructor(
                 transferGroupId = transferGroupId,
             )
         }
-        val goalPair = resolveGoalContribution(transaction)
+        val goalPair = resolveGoalContribution(transaction, sourceAccount)
         val savedId = transactionRepository.recordTransaction(
             transaction = primaryTransaction,
             updatedSource = updatedSource,
@@ -122,16 +143,27 @@ class AddTransactionUseCase private constructor(
 
     private suspend fun resolveGoalContribution(
         transaction: Transaction,
+        sourceAccount: Account,
     ): Pair<GoalContribution, app.pfm.finance.core.util.CurrencyCode>? {
         val goal = transaction.goalId
             ?.let { id -> savingsGoalRepository?.getGoalById(id) }
             ?.takeIf { it.isActive }
         return goal?.let { activeGoal ->
+            val preferences = preferencesRepository?.observePreferences()?.first() ?: AppPreferences()
+            val converted = convertCurrency(
+                amount = transaction.amount,
+                from = sourceAccount.currency,
+                to = activeGoal.currency,
+                preferences = preferences,
+            )
             GoalContribution(
                 goalId = activeGoal.id,
                 date = transaction.date,
                 amount = transaction.amount,
                 note = transaction.concept,
+                currency = sourceAccount.currency,
+                convertedAmount = converted,
+                accountId = sourceAccount.id,
             ) to activeGoal.currency
         }
     }
@@ -155,7 +187,7 @@ class AddTransactionUseCase private constructor(
     }
 
     private suspend fun resolveTargetAccount(transaction: Transaction): DomainResult<Account?> {
-        if (transaction.type != TransactionType.TRANSFER) {
+        if (transaction.type != TransactionType.TRANSFER && transaction.type != TransactionType.SAVINGS) {
             return DomainResult.Success(null)
         }
         val targetId = transaction.targetAccountId
@@ -170,14 +202,19 @@ class AddTransactionUseCase private constructor(
         val amount = transaction.amount
         return if (source.type.isLiability) {
             val newDebt = when (transaction.type) {
-                TransactionType.EXPENSE, TransactionType.TRANSFER -> source.currentDebt.add(amount)
+                TransactionType.EXPENSE,
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> source.currentDebt.add(amount)
                 TransactionType.INCOME -> source.currentDebt.subtract(amount).coerceAtLeastZero()
             }
             source.copy(currentDebt = newDebt)
         } else {
             val newBalance = when (transaction.type) {
-                TransactionType.EXPENSE, TransactionType.TRANSFER ->
-                    source.currentBalance.subtract(amount).coerceAtLeastZero()
+                TransactionType.EXPENSE,
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> source.currentBalance.subtract(amount).coerceAtLeastZero()
                 TransactionType.INCOME -> source.currentBalance.add(amount)
             }
             source.copy(currentBalance = newBalance)

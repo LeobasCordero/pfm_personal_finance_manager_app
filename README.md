@@ -38,17 +38,20 @@ Desde la raíz, con el JDK 17.0.21.1 al frente del `PATH`:
 
 ```bash
 ./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/pfm_ver<version>_<yyyyMMdd>.apk
 ```
+
+El APK generado se nombra `pfm_ver<version>.apk` cuando `versionName` cambia respecto a `main`, o `pfm_ver<version>_<yyyyMMdd>.apk` cuando la versión no ha cambiado.
 
 Android Studio abre el mismo proyecto y ejecuta la variante debug. El keystore de depuración queda en la máquina de quien prueba, fuera del repositorio.
 
-Al abrir la app, la pantalla es **Movimiento** (con pestañas para capturar movimientos y gestionar plantillas). El menú lateral lleva al panel, las cuentas, los gráficos, el resumen, las estrategias, las metas, el glosario financiero y las opciones. Al volver a entrar, la app regresa a Movimiento.
+Al abrir la app, la pantalla es **Movimiento** (con pestañas para capturar movimientos —incluido el tipo `Ahorro`— y gestionar plantillas). El menú lateral lleva al panel, las cuentas, los gráficos (con filtro mensual de detalle diario y proyección a 3 meses), el resumen (con tips de salud financiera en el resumen mensual), las estrategias, las metas y ahorros (ahorros sin caducidad e historial en pestaña separada), el glosario financiero y las opciones. Al volver a entrar, la app regresa a Movimiento.
 
 ## Opciones
 
 Desde **Opciones** se configuran las preferencias locales de la app:
 
+- **Moneda preferida**: configura la moneda base de la app (`MXN` por defecto) y permite convertir automáticamente abonos multimoneda con las tasas guardadas localmente.
 - **Recordatorios locales**: programados con WorkManager y entregados con `NotificationManager` del dispositivo, sin servicios push externos. Permite definir los días de anticipación para pagos próximos, la hora diaria de aviso, recordatorios de metas sin abono en el periodo y el aviso de conciliación mensual.
 - **Tipo de cambio**: consulta las tasas de `USD`, `JPY`, `CAD`, `HKD` y `SGD` frente a `MXN` desde Frankfurter de forma diaria mediante WorkManager o bajo demanda desde Opciones. `USD` tiene prioridad; si alguna moneda secundaria falla en el primer intento del día, se reintenta hasta el día siguiente conservando el último snapshot disponible.
 - **Respaldo, restauración en Google Drive y reinicio local**: guarda un único archivo `.pfmbackup` en `/backup-mpf/` reemplazando el anterior, permite restaurar los datos locales y ofrece una opción con confirmación para restaurar la base de datos local a su estado inicial durante pruebas. Se ejecuta de forma manual o programada diariamente con WorkManager a la hora configurada. La sesión de Google Drive se guarda cifrada en el dispositivo mediante `AndroidKeyStore`, y el respaldo nunca incluye secretos ni la clave de Gemini.

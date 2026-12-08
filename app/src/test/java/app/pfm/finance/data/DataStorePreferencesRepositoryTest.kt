@@ -3,6 +3,8 @@ package app.pfm.finance.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.data.preferences.AppPreferencesDataStore
 import app.pfm.finance.data.repository.DataStorePreferencesRepository
 import app.pfm.finance.domain.model.AppPreferences
@@ -35,6 +37,7 @@ class DataStorePreferencesRepositoryTest {
         assertEquals(AppPreferences.DEFAULT_BACKUP_HOUR, prefs.backupHour)
         assertEquals(AppPreferences.DEFAULT_BACKUP_MINUTE, prefs.backupMinute)
         assertFalse(prefs.lockOnResumeEnabled)
+        assertEquals(CurrencyCode.MXN, prefs.preferredCurrency)
     }
 
     @Test
@@ -123,6 +126,22 @@ class DataStorePreferencesRepositoryTest {
             "last_exchange_rate_update_ms",
         )
         assertEquals(expectedKeys, storedKeys)
+    }
+
+    @Test
+    fun updatePreferredCurrencyPersistsValueAndInvalidFallsBackToMxn() = runTest {
+        val dataStore = InMemoryPreferencesDataStore()
+        val repository = DataStorePreferencesRepository(AppPreferencesDataStore(dataStore))
+
+        repository.updatePreferredCurrency(CurrencyCode.USD)
+        assertEquals(CurrencyCode.USD, repository.observePreferences().first().preferredCurrency)
+
+        dataStore.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("preferred_currency")] = "INVALID_CODE"
+            }
+        }
+        assertEquals(CurrencyCode.MXN, repository.observePreferences().first().preferredCurrency)
     }
 
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {

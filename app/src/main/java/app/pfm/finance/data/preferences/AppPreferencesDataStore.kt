@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.ExchangeRateSnapshot
@@ -143,6 +144,12 @@ class AppPreferencesDataStore @Inject constructor(
         }
     }
 
+    suspend fun updatePreferredCurrency(currency: CurrencyCode) {
+        dataStore.edit { preferences ->
+            preferences[KEY_PREFERRED_CURRENCY] = currency.name
+        }
+    }
+
     suspend fun restoreNonSensitivePreferences(prefs: AppPreferences) {
         dataStore.edit { preferences ->
             preferences[KEY_THEME_MODE] = prefs.themeMode.name
@@ -174,6 +181,7 @@ class AppPreferencesDataStore @Inject constructor(
             preferences[KEY_BACKUP_HOUR] = prefs.backupHour
             preferences[KEY_BACKUP_MINUTE] = prefs.backupMinute
             preferences[KEY_LOCK_ON_RESUME_ENABLED] = prefs.lockOnResumeEnabled
+            preferences[KEY_PREFERRED_CURRENCY] = prefs.preferredCurrency.name
         }
     }
 
@@ -199,6 +207,7 @@ class AppPreferencesDataStore @Inject constructor(
         private val KEY_BACKUP_HOUR = intPreferencesKey("backup_hour")
         private val KEY_BACKUP_MINUTE = intPreferencesKey("backup_minute")
         private val KEY_LOCK_ON_RESUME_ENABLED = booleanPreferencesKey("lock_on_resume_enabled")
+        private val KEY_PREFERRED_CURRENCY = stringPreferencesKey("preferred_currency")
 
         private fun AppPreferences.withReminderAndBackupPreferences(
             preferences: Preferences,
@@ -212,6 +221,9 @@ class AppPreferencesDataStore @Inject constructor(
             backupHour = preferences[KEY_BACKUP_HOUR] ?: AppPreferences.DEFAULT_BACKUP_HOUR,
             backupMinute = preferences[KEY_BACKUP_MINUTE] ?: AppPreferences.DEFAULT_BACKUP_MINUTE,
             lockOnResumeEnabled = preferences[KEY_LOCK_ON_RESUME_ENABLED] ?: false,
+            preferredCurrency = preferences[KEY_PREFERRED_CURRENCY]
+                ?.let { raw -> runCatching { CurrencyCode.valueOf(raw) }.getOrNull() }
+                ?: CurrencyCode.MXN,
         )
     }
 }

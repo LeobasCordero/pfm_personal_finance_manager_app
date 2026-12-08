@@ -203,6 +203,9 @@ private fun ReportsTabBody(
                 onRequestExport = onRequestExport,
             )
             ReportSummarySection(report = report)
+            if (report.period is ReportPeriod.Monthly && report.healthTips.isNotEmpty()) {
+                ReportHealthTipsSection(tips = report.healthTips)
+            }
         }
         1 -> ReportCategoriesSection(categories = report.expenseByCategory)
         else -> ReportMovementsSection(movements = report.movements)
@@ -360,6 +363,7 @@ private fun localizedExportLabels(): ReportExportLabels = ReportExportLabels(
     incomeTypeLabel = stringResource(R.string.transaction_type_income),
     expenseTypeLabel = stringResource(R.string.transaction_type_expense),
     transferTypeLabel = stringResource(R.string.transaction_type_transfer),
+    savingsTypeLabel = stringResource(R.string.transaction_type_savings),
 )
 
 private fun ReportExportFeedback.messageRes(): Int = when (this) {

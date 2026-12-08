@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import app.pfm.finance.core.util.MoneyFormatter
 import app.pfm.finance.domain.model.FinancialReport
 import java.io.OutputStream
 import javax.inject.Inject
@@ -31,17 +32,17 @@ class PdfReportExporter @Inject constructor() : ReportExporter {
         add("${labels.appTitle} — ${labels.summaryTitle}")
         add("${labels.periodLabel}: ${report.period.fileSlug()}")
         add("")
-        add("${labels.incomeLabel}: ${formatMxnAmount(report.totalIncomeMxn)} MXN")
-        add("${labels.expenseLabel}: ${formatMxnAmount(report.totalExpenseMxn)} MXN")
-        add("${labels.netLabel}: ${formatMxnAmount(report.netPeriodMxn)} MXN")
-        add("${labels.liquidityLabel}: ${formatMxnAmount(report.totalLiquidityMxn)} MXN")
-        add("${labels.debtLabel}: ${formatMxnAmount(report.totalDebtMxn)} MXN")
-        add("${labels.exchangeRateLabel}: ${formatMxnAmount(report.usdExchangeRate)} MXN")
+        add("${labels.incomeLabel}: ${MoneyFormatter.formatAmount(report.totalIncomeMxn)} MXN")
+        add("${labels.expenseLabel}: ${MoneyFormatter.formatAmount(report.totalExpenseMxn)} MXN")
+        add("${labels.netLabel}: ${MoneyFormatter.formatAmount(report.netPeriodMxn)} MXN")
+        add("${labels.liquidityLabel}: ${MoneyFormatter.formatAmount(report.totalLiquidityMxn)} MXN")
+        add("${labels.debtLabel}: ${MoneyFormatter.formatAmount(report.totalDebtMxn)} MXN")
+        add("${labels.exchangeRateLabel}: ${MoneyFormatter.formatAmount(report.usdExchangeRate)} MXN")
         add("")
 
         add(labels.accountsTitle)
         report.activeAccounts.forEach { account ->
-            val amount = formatCurrencyAmount(accountEffectiveAmount(account), account.currency)
+            val amount = MoneyFormatter.formatAmount(accountEffectiveAmount(account))
             add("- ${accountDisplayName(account)} (${account.type.name}): $amount ${account.currency.name}")
         }
         add("")
@@ -49,7 +50,7 @@ class PdfReportExporter @Inject constructor() : ReportExporter {
         add(labels.categoriesTitle)
         report.expenseByCategory.forEach { category ->
             add(
-                "- ${category.categoryName}: ${formatMxnAmount(category.amountMxn)} MXN " +
+                "- ${category.categoryName}: ${MoneyFormatter.formatAmount(category.amountMxn)} MXN " +
                     "(${category.sharePercent}%)",
             )
         }
@@ -63,8 +64,8 @@ class PdfReportExporter @Inject constructor() : ReportExporter {
             } else {
                 "${movement.accountName} -> ${movement.targetAccountName}"
             }
-            val originalAmount = formatCurrencyAmount(movement.amount, movement.currency)
-            val mxnAmount = formatMxnAmount(movement.amountMxn)
+            val originalAmount = MoneyFormatter.formatAmount(movement.amount)
+            val mxnAmount = MoneyFormatter.formatAmount(movement.amountMxn)
             val line = "${movement.date} | $typeLabel | $accountTrail | ${movement.categoryName} | " +
                 "${movement.concept} | $originalAmount ${movement.currency.name} ($mxnAmount MXN)"
             addAll(wrapLine(line))

@@ -3,6 +3,7 @@ package app.pfm.finance.domain.usecase
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.GoalPlan
 import app.pfm.finance.domain.model.GoalProgress
 import app.pfm.finance.domain.model.SavingsGoal
@@ -57,25 +58,35 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
         )
         val scale = goal.currency.minorUnitScale
         val savedAmount = sortedContributions
-            .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
+            .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.convertedAmount ?: item.amount) }
             .setScale(scale, RoundingMode.HALF_UP)
-        val remainingAmount = goal.targetAmount
-            .subtract(savedAmount)
-            .coerceAtLeast(BigDecimal.ZERO)
-            .setScale(scale, RoundingMode.HALF_UP)
-        val isCompleted = remainingAmount.compareTo(BigDecimal.ZERO) == 0
-        val progressPercent = computeProgressPercent(savedAmount, goal.targetAmount)
-        val needsContributionThisMonth = !isCompleted && sortedContributions.none {
+        val isOpenSavings = goal.kind == GoalKind.SAVINGS && goal.targetAmount.compareTo(BigDecimal.ZERO) == 0
+        val remainingAmount = if (isOpenSavings) {
+            BigDecimal.ZERO.setScale(scale, RoundingMode.HALF_UP)
+        } else {
+            goal.targetAmount
+                .subtract(savedAmount)
+                .coerceAtLeast(BigDecimal.ZERO)
+                .setScale(scale, RoundingMode.HALF_UP)
+        }
+        val isCompleted = !isOpenSavings && remainingAmount.compareTo(BigDecimal.ZERO) == 0
+        val progressPercent = if (isOpenSavings) 0 else computeProgressPercent(savedAmount, goal.targetAmount)
+        val needsContributionThisMonth = !isOpenSavings && !isCompleted && sortedContributions.none {
             it.date.year == today.year && it.date.monthNumber == today.monthNumber
         }
         val plan = buildGoalPlan(
             goal = goal,
             remainingAmount = remainingAmount,
             isCompleted = isCompleted,
+            isOpenSavings = isOpenSavings,
             savingsSummary = savingsSummary,
             preferences = preferences,
             today = today,
         )
+        val preferredCurrency = preferences.preferredCurrency
+        val savedInPreferred = convertCurrency(savedAmount, goal.currency, preferredCurrency, preferences)
+        val targetInPreferred = convertCurrency(goal.targetAmount, goal.currency, preferredCurrency, preferences)
+        val remainingInPreferred = convertCurrency(remainingAmount, goal.currency, preferredCurrency, preferences)
         return GoalProgress(
             goal = goal,
             savedAmount = savedAmount,
@@ -85,6 +96,10 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
             needsContributionThisMonth = needsContributionThisMonth,
             plan = plan,
             contributions = sortedContributions,
+            savedInPreferredCurrency = savedInPreferred,
+            targetInPreferredCurrency = targetInPreferred,
+            remainingInPreferredCurrency = remainingInPreferred,
+            preferredCurrency = preferredCurrency,
         )
     }
 
@@ -99,10 +114,12 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
             0
         }
 
+    @Suppress("LongParameterList")
     private fun buildGoalPlan(
         goal: SavingsGoal,
         remainingAmount: BigDecimal,
         isCompleted: Boolean,
+        isOpenSavings: Boolean,
         savingsSummary: SavingsSuggestionSummary,
         preferences: AppPreferences,
         today: LocalDate,
@@ -112,6 +129,13 @@ class ObserveSavingsGoalsUseCase @Inject constructor(
         val topCategories = savingsSummary.topExpenseCategories
         val targetDate = goal.targetDate
         return when {
+            isOpenSavings -> GoalPlan(
+                suggestedMonthlyContribution = null,
+                estimatedMonthsToGoal = null,
+                fitsViableSavings = null,
+                localViableSavingsMxn = viableMxn,
+                topExpenseCategories = topCategories,
+            )
             isCompleted -> GoalPlan(
                 suggestedMonthlyContribution = BigDecimal.ZERO.setScale(scale, RoundingMode.HALF_UP),
                 estimatedMonthsToGoal = 0,

@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -24,8 +25,10 @@ fun AmountField(
     issue: CaptureIssue?,
     onAmountChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.entry_amount),
 ) {
     val currencyLabel = stringResource(currency.currencyLabelRes())
+    val visualTransformation = remember { CurrencyAmountVisualTransformation() }
     OutlinedTextField(
         value = amount,
         onValueChange = { proposed ->
@@ -36,11 +39,11 @@ fun AmountField(
         },
         modifier = modifier.fillMaxWidth(),
         textStyle = LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface),
-        label = { Text(stringResource(R.string.entry_amount)) },
+        label = { Text(label) },
         prefix = {
             Text(
                 text = currencyLabel,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 12.dp),
             )
@@ -51,6 +54,7 @@ fun AmountField(
             }
         },
         isError = issue != null,
+        visualTransformation = visualTransformation,
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (currency.minorUnitScale == 0) {

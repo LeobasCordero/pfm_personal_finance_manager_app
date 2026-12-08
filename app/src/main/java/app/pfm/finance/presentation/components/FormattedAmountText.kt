@@ -11,13 +11,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.core.util.MoneyFormatter
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.model.TransferLeg
 import app.pfm.finance.presentation.theme.LedgerType
 import app.pfm.finance.presentation.theme.LocalLedgerSemanticColors
 import java.math.BigDecimal
 
-private const val CURRENCY_SCALE_FACTOR = 0.70f
+private const val CURRENCY_SCALE_FACTOR = 0.68f
 
 @Composable
 fun FormattedAmountText(
@@ -61,7 +62,7 @@ fun FormattedAmountText(
                 color = color,
             ),
         ) {
-            append(amount.toPlainString())
+            append(MoneyFormatter.formatAmount(amount))
         }
         if (!suffixText.isNullOrBlank()) {
             withStyle(
@@ -95,6 +96,11 @@ fun movementAmountColor(
             TransferLeg.OUTFLOW -> semantic.chargeRed
             TransferLeg.INFLOW -> semantic.incomeGreen
             null -> MaterialTheme.colorScheme.onSurface
+        }
+        TransactionType.SAVINGS -> when (transferLeg) {
+            TransferLeg.OUTFLOW -> semantic.chargeRed
+            TransferLeg.INFLOW -> semantic.incomeGreen
+            null -> MaterialTheme.colorScheme.primary
         }
     }
 }

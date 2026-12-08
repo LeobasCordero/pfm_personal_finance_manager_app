@@ -1,9 +1,11 @@
 package app.pfm.finance.data.backup
 
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.core.util.MoneyConverter
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.TransactionKind
@@ -27,6 +29,7 @@ internal fun SavingsGoal.toDto(): SavingsGoalBackupDto = SavingsGoalBackupDto(
     reminderDayOfMonth = reminderDayOfMonth,
     reminderHour = reminderHour,
     reminderMinute = reminderMinute,
+    kind = kind.name,
 )
 
 internal fun SavingsGoalBackupDto.toDomain(): SavingsGoal = SavingsGoal(
@@ -42,23 +45,34 @@ internal fun SavingsGoalBackupDto.toDomain(): SavingsGoal = SavingsGoal(
     reminderDayOfMonth = reminderDayOfMonth,
     reminderHour = reminderHour,
     reminderMinute = reminderMinute,
+    kind = runCatching { GoalKind.valueOf(kind) }.getOrDefault(GoalKind.GOAL),
 )
 
-internal fun GoalContribution.toDto(): GoalContributionBackupDto = GoalContributionBackupDto(
-    id = id,
-    goalId = goalId,
-    date = date.toString(),
-    amount = amount.toPlainString(),
-    note = note,
-)
+internal fun GoalContribution.toDto(goalCurrency: CurrencyCode): GoalContributionBackupDto =
+    GoalContributionBackupDto(
+        id = id,
+        goalId = goalId,
+        date = date.toString(),
+        amount = amount.toPlainString(),
+        note = note,
+        currency = currency.name,
+        convertedAmountMinorUnits = convertedAmount?.let { MoneyConverter.toMinorUnits(it, goalCurrency) },
+        accountId = accountId,
+        transactionId = transactionId,
+    )
 
-internal fun GoalContributionBackupDto.toDomain(): GoalContribution = GoalContribution(
-    id = id,
-    goalId = goalId,
-    date = LocalDate.parse(date),
-    amount = BigDecimal(amount),
-    note = note,
-)
+internal fun GoalContributionBackupDto.toDomain(goalCurrency: CurrencyCode): GoalContribution =
+    GoalContribution(
+        id = id,
+        goalId = goalId,
+        date = LocalDate.parse(date),
+        amount = BigDecimal(amount),
+        note = note,
+        currency = runCatching { CurrencyCode.valueOf(currency) }.getOrDefault(CurrencyCode.MXN),
+        convertedAmount = convertedAmountMinorUnits?.let { MoneyConverter.fromMinorUnits(it, goalCurrency) },
+        accountId = accountId,
+        transactionId = transactionId,
+    )
 
 internal fun TransactionTemplate.toDto(): TransactionTemplateBackupDto = TransactionTemplateBackupDto(
     id = id,
@@ -112,6 +126,7 @@ internal fun AppPreferences.toDto(): AppPreferencesBackupDto = AppPreferencesBac
     backupHour = backupHour,
     backupMinute = backupMinute,
     lockOnResumeEnabled = lockOnResumeEnabled,
+    preferredCurrency = preferredCurrency.name,
 )
 
 internal fun AppPreferencesBackupDto.toDomain(): AppPreferences {
@@ -142,5 +157,6 @@ internal fun AppPreferencesBackupDto.toDomain(): AppPreferences {
         backupHour = backupHour,
         backupMinute = backupMinute,
         lockOnResumeEnabled = lockOnResumeEnabled,
+        preferredCurrency = runCatching { CurrencyCode.valueOf(preferredCurrency) }.getOrDefault(CurrencyCode.MXN),
     )
 }

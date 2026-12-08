@@ -86,6 +86,63 @@ data class ReportMovementRow(
     val amountMxn: BigDecimal,
 )
 
+enum class HealthTipSeverity {
+    POSITIVE,
+    ADVISORY,
+    WARNING,
+}
+
+sealed interface MonthlyHealthTip {
+    val severity: HealthTipSeverity
+
+    data class DeficitSpending(
+        val deficitMxn: BigDecimal,
+        val topCategoryName: String?,
+        val topCategorySharePercent: Int?,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.WARNING
+    }
+
+    data class HighCategoryConcentration(
+        val categoryName: String,
+        val sharePercent: Int,
+        val amountMxn: BigDecimal,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.ADVISORY
+    }
+
+    data class HighDebtLoad(
+        val debtMxn: BigDecimal,
+        val liquidityMxn: BigDecimal,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.WARNING
+    }
+
+    data class LowSavingsRate(
+        val currentRatePercent: Int,
+        val suggestedSavingsMxn: BigDecimal,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.ADVISORY
+    }
+
+    data class HealthySurplusForGoals(
+        val surplusMxn: BigDecimal,
+        val activeGoalsCount: Int,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.POSITIVE
+    }
+
+    data class StrongFinancialHealth(
+        val savingsRatePercent: Int,
+    ) : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.POSITIVE
+    }
+
+    data object NoMonthlyMovements : MonthlyHealthTip {
+        override val severity: HealthTipSeverity = HealthTipSeverity.ADVISORY
+    }
+}
+
 data class FinancialReport(
     val period: ReportPeriod,
     val totalIncomeMxn: BigDecimal,
@@ -97,4 +154,5 @@ data class FinancialReport(
     val expenseByCategory: List<CategorySpending>,
     val activeAccounts: List<Account>,
     val movements: List<ReportMovementRow>,
+    val healthTips: List<MonthlyHealthTip> = emptyList(),
 )

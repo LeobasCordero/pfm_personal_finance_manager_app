@@ -3,9 +3,33 @@ package app.pfm.finance.domain.model
 import java.math.BigDecimal
 
 enum class ChartRange(val monthCount: Int) {
+    SINGLE_MONTH(1),
     SIX_MONTHS(6),
     TWELVE_MONTHS(12),
 }
+
+data class DailyCashFlowPoint(
+    val dayOfMonth: Int,
+    val incomeMxn: BigDecimal,
+    val expenseMxn: BigDecimal,
+)
+
+data class ProjectionMonthPoint(
+    val month: YearMonthKey,
+    val projectedCumulativeNetMxn: BigDecimal,
+)
+
+data class FinancialProjection(
+    val recordedMonths: Int,
+    val requiredMonths: Int = 3,
+    val isUnlocked: Boolean,
+    val avgMonthlyIncomeMxn: BigDecimal,
+    val avgMonthlyExpenseMxn: BigDecimal,
+    val avgMonthlyNetMxn: BigDecimal,
+    val projected3MonthsNetMxn: BigDecimal,
+    val projected6MonthsNetMxn: BigDecimal,
+    val projectedPoints: List<ProjectionMonthPoint>,
+)
 
 data class MonthlyCashFlowPoint(
     val month: YearMonthKey,
@@ -35,4 +59,6 @@ data class FinancialChartsData(
     val hasCashFlowData: Boolean,
     val hasBalanceOrDebtData: Boolean,
     val hasData: Boolean,
+    val dailyCashFlow: List<DailyCashFlowPoint> = emptyList(),
+    val projection: FinancialProjection? = null,
 )

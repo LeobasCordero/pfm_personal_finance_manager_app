@@ -6,28 +6,24 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
-import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.domain.model.GoalKind
+import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.BoundedTextField
 import app.pfm.finance.presentation.components.LedgerDatePickerField
+import app.pfm.finance.presentation.components.LedgerSelectField
 import app.pfm.finance.presentation.components.currencyLabelRes
 import app.pfm.finance.presentation.theme.LedgerSpacing
-import app.pfm.finance.presentation.theme.LedgerType
 
 @Composable
 internal fun GoalFormSection(
@@ -45,6 +41,13 @@ internal fun GoalFormSection(
             ),
             style = MaterialTheme.typography.titleLarge,
         )
+        LedgerSelectField(
+            label = stringResource(R.string.goals_kind_label),
+            options = GoalKind.entries,
+            selectedLabel = stringResource(state.kind.kindLabelRes()),
+            optionLabel = { stringResource(it.kindLabelRes()) },
+            onSelect = actions.onKindChange,
+        )
         BoundedTextField(
             value = state.name,
             label = stringResource(R.string.goals_name),
@@ -58,17 +61,26 @@ internal fun GoalFormSection(
             onValueChange = actions.onPurposeChange,
         )
         GoalCurrencySelector(selected = state.currency, onSelect = actions.onCurrencyChange)
-        GoalAmountInput(
-            value = state.targetAmount,
-            label = stringResource(R.string.goals_target_amount),
+        AmountField(
+            amount = state.targetAmount,
             currency = state.currency,
-            onValueChange = actions.onTargetAmountChange,
+            issue = null,
+            onAmountChange = actions.onTargetAmountChange,
+            label = stringResource(
+                if (state.kind == GoalKind.SAVINGS) {
+                    R.string.goals_target_amount_optional
+                } else {
+                    R.string.goals_target_amount
+                },
+            ),
         )
-        LedgerDatePickerField(
-            dateText = state.targetDateText,
-            label = stringResource(R.string.goals_target_date),
-            onDateSelected = actions.onTargetDateChange,
-        )
+        if (state.kind == GoalKind.GOAL) {
+            LedgerDatePickerField(
+                dateText = state.targetDateText,
+                label = stringResource(R.string.goals_target_date),
+                onDateSelected = actions.onTargetDateChange,
+            )
+        }
         GoalFormButtons(state = state, actions = actions)
     }
 }
@@ -95,48 +107,6 @@ private fun GoalCurrencySelector(
             }
         }
     }
-}
-
-@Composable
-internal fun GoalAmountInput(
-    value: String,
-    label: String,
-    currency: CurrencyCode,
-    onValueChange: (String) -> Unit,
-) {
-    val currencyLabel = stringResource(currency.currencyLabelRes())
-    OutlinedTextField(
-        value = value,
-        onValueChange = { proposed ->
-            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, currency)
-            if (sanitized != null) {
-                onValueChange(sanitized)
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        prefix = {
-            Text(
-                text = currencyLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 12.dp),
-            )
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (currency.minorUnitScale == 0) {
-                KeyboardType.Number
-            } else {
-                KeyboardType.Decimal
-            },
-        ),
-        textStyle = LedgerType.amount.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-        ),
-    )
 }
 
 @Composable
@@ -170,3 +140,8 @@ private fun GoalFormButtons(
 }
 
 internal fun CurrencyCode.goalLabelRes(): Int = currencyLabelRes()
+
+private fun GoalKind.kindLabelRes(): Int = when (this) {
+    GoalKind.GOAL -> R.string.goals_kind_goal
+    GoalKind.SAVINGS -> R.string.goals_kind_savings
+}

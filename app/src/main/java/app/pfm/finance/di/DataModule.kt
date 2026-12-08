@@ -40,6 +40,7 @@ object DataModule {
         PfmDatabaseMigrations.MIGRATION_1_2,
         PfmDatabaseMigrations.MIGRATION_2_3,
         PfmDatabaseMigrations.MIGRATION_3_4,
+        PfmDatabaseMigrations.MIGRATION_4_5,
     )
         .addCallback(DefaultCategoriesCallback())
         .build()

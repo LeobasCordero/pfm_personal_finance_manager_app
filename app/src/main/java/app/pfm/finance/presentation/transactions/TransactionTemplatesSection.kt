@@ -42,7 +42,7 @@ internal fun TransactionTemplatesSection(
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(true) }
-    val accountsById = state.accounts.associateBy { it.id }
+    val accountsById = state.allAccounts.ifEmpty { state.accounts }.associateBy { it.id }
 
     Column(
         modifier = modifier.fillMaxWidth(),

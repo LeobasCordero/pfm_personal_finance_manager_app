@@ -62,6 +62,11 @@ class CsvReportExporterTest {
                 "2026-12-06,Traspaso,Nomina Principal,Oro,Traspaso,Pago tarjeta,1000.00,MXN,1000.00",
             ),
         )
+        assertTrue(
+            lines.contains(
+                "2026-12-07,Ahorro,Nomina Principal,,Ahorro,Fondo emergencia,2500.00,MXN,2500.00",
+            ),
+        )
     }
 
     @Test
@@ -147,6 +152,18 @@ class CsvReportExporterTest {
             currency = CurrencyCode.MXN,
             amountMxn = BigDecimal("1000.00"),
         ),
+        ReportMovementRow(
+            id = 12L,
+            date = LocalDate(2026, 12, 7),
+            type = TransactionType.SAVINGS,
+            accountName = "Nomina Principal",
+            targetAccountName = null,
+            categoryName = "Ahorro",
+            concept = "Fondo emergencia",
+            amount = BigDecimal("2500.00"),
+            currency = CurrencyCode.MXN,
+            amountMxn = BigDecimal("2500.00"),
+        ),
     )
 
     private fun sampleLabels(): ReportExportLabels = ReportExportLabels(
@@ -176,5 +193,6 @@ class CsvReportExporterTest {
         incomeTypeLabel = "Ingreso",
         expenseTypeLabel = "Gasto",
         transferTypeLabel = "Traspaso",
+        savingsTypeLabel = "Ahorro",
     )
 }

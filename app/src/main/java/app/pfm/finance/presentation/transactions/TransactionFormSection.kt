@@ -15,6 +15,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.pfm.finance.R
@@ -24,9 +28,11 @@ import app.pfm.finance.domain.model.Account
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.TransactionKind
+import app.pfm.finance.domain.model.TransactionTemplate
 import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.BoundedTextField
+import app.pfm.finance.presentation.components.FormattedAmountText
 import app.pfm.finance.presentation.components.LedgerDatePickerField
 import app.pfm.finance.presentation.components.LedgerSelectField
 import app.pfm.finance.presentation.components.currencyLabelRes
@@ -38,6 +44,8 @@ internal fun TransactionFormSection(
     actions: TransactionEntryActions,
     modifier: Modifier = Modifier,
 ) {
+    var selectedTemplateId by rememberSaveable { mutableStateOf<Long?>(null) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
@@ -50,39 +58,65 @@ internal fun TransactionFormSection(
             )
         }
         TransactionFormShortcutsRow(actions = actions)
+        TemplateSelectBlock(
+            templates = state.templates,
+            selectedTemplateId = selectedTemplateId,
+            onSelect = { template ->
+                selectedTemplateId = template?.id
+                if (template != null) {
+                    actions.templates.onPrefill(template)
+                }
+            },
+        )
         TransactionAmountBlock(state = state, onAmountChange = actions.onAmountChange)
         TransactionCurrencySelector(selected = state.currency, onSelect = actions.onCurrencyChange)
         AccountSelectorsBlock(state = state, actions = actions)
         TransactionTypeSelector(selected = state.type, onSelect = actions.onTypeChange)
-        LedgerDatePickerField(
-            dateText = state.dateText,
-            label = stringResource(R.string.entry_date),
-            isError = state.invalidDate,
-            onDateSelected = actions.onDateChange,
+        TransactionDetailsBlock(state = state, actions = actions)
+        TransactionPrimaryButtonsRow(
+            state = state,
+            actions = actions.copy(
+                onResetForm = {
+                    selectedTemplateId = null
+                    actions.onResetForm()
+                },
+            ),
         )
-        TransactionKindSelector(selected = state.selectedKind, onSelect = actions.onKindChange)
-        if (state.availableCategories.isNotEmpty()) {
-            CategorySelector(
-                categories = state.availableCategories,
-                selectedId = state.selectedCategoryId,
-                onSelect = actions.onCategorySelect,
-            )
-        }
-        if (state.activeGoals.isNotEmpty()) {
-            GoalContributionSelector(
-                goals = state.activeGoals,
-                selectedGoalId = state.selectedGoalId,
-                onSelect = actions.onGoalSelect,
-            )
-        }
-        BoundedTextField(
-            value = state.concept,
-            label = stringResource(R.string.entry_concept),
-            maxLength = CaptureLimits.CONCEPT_MAX,
-            onValueChange = actions.onConceptChange,
-        )
-        TransactionPrimaryButtonsRow(state = state, actions = actions)
     }
+}
+
+@Composable
+private fun TransactionDetailsBlock(
+    state: TransactionEntryUiState,
+    actions: TransactionEntryActions,
+) {
+    LedgerDatePickerField(
+        dateText = state.dateText,
+        label = stringResource(R.string.entry_date),
+        isError = state.invalidDate,
+        onDateSelected = actions.onDateChange,
+    )
+    TransactionKindSelector(selected = state.selectedKind, onSelect = actions.onKindChange)
+    if (state.availableCategories.isNotEmpty()) {
+        CategorySelector(
+            categories = state.availableCategories,
+            selectedId = state.selectedCategoryId,
+            onSelect = actions.onCategorySelect,
+        )
+    }
+    if (state.type == TransactionType.SAVINGS && state.activeGoals.isNotEmpty()) {
+        GoalContributionSelector(
+            goals = state.activeGoals,
+            selectedGoalId = state.selectedGoalId,
+            onSelect = actions.onGoalSelect,
+        )
+    }
+    BoundedTextField(
+        value = state.concept,
+        label = stringResource(R.string.entry_concept),
+        maxLength = CaptureLimits.CONCEPT_MAX,
+        onValueChange = actions.onConceptChange,
+    )
 }
 
 @Composable
@@ -101,6 +135,24 @@ private fun TransactionFormShortcutsRow(actions: TransactionEntryActions) {
 }
 
 @Composable
+private fun TemplateSelectBlock(
+    templates: List<TransactionTemplate>,
+    selectedTemplateId: Long?,
+    onSelect: (TransactionTemplate?) -> Unit,
+) {
+    val noneLabel = stringResource(R.string.entry_template_none)
+    val options: List<TransactionTemplate?> = listOf(null) + templates
+    val selectedLabel = templates.firstOrNull { it.id == selectedTemplateId }?.name ?: noneLabel
+    LedgerSelectField(
+        label = stringResource(R.string.entry_template_select),
+        options = options,
+        selectedLabel = selectedLabel,
+        optionLabel = { template -> template?.name ?: noneLabel },
+        onSelect = onSelect,
+    )
+}
+
+@Composable
 private fun TransactionAmountBlock(
     state: TransactionEntryUiState,
     onAmountChange: (String) -> Unit,
@@ -114,10 +166,10 @@ private fun TransactionAmountBlock(
         )
         val mxnPreview = state.amountInMxnPreview
         if (mxnPreview != null) {
-            Text(
-                text = stringResource(R.string.entry_mxn_equivalent, mxnPreview.toPlainString()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = mxnPreview,
+                prefixLabel = stringResource(R.string.entry_mxn_equivalent_label),
             )
         }
     }
@@ -183,11 +235,16 @@ private fun AccountSelectorsBlock(
         optionLabel = { accountDisplayLabel(it) },
         onSelect = { actions.onAccountSelect(it.id) },
     )
-    if (state.type == TransactionType.TRANSFER) {
+    if (state.type.requiresTargetAccount()) {
         val targetCandidates = state.accounts.filter { it.id != state.selectedAccountId }
         val selectedTarget = targetCandidates.firstOrNull { it.id == state.targetAccountId }
+        val targetLabelRes = if (state.type == TransactionType.SAVINGS) {
+            R.string.entry_savings_target_account
+        } else {
+            R.string.entry_target_account
+        }
         LedgerSelectField(
-            label = stringResource(R.string.entry_target_account),
+            label = stringResource(targetLabelRes),
             options = targetCandidates,
             selectedLabel = selectedTarget?.let { accountDisplayLabel(it) }.orEmpty(),
             optionLabel = { accountDisplayLabel(it) },
@@ -213,7 +270,7 @@ private fun GoalContributionSelector(
     val options: List<SavingsGoal?> = listOf(null) + goals
     val selectedLabel = goals.firstOrNull { it.id == selectedGoalId }?.name ?: noneLabel
     LedgerSelectField(
-        label = stringResource(R.string.entry_goal_contribution),
+        label = stringResource(R.string.entry_savings_goal_select),
         options = options,
         selectedLabel = selectedLabel,
         optionLabel = { goal -> goal?.name ?: noneLabel },
@@ -245,27 +302,19 @@ private fun TransactionTypeSelector(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransactionKindSelector(
     selected: TransactionKind,
     onSelect: (TransactionKind) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
-        Text(
-            text = stringResource(R.string.entry_kind),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        LedgerSelectField(
+            label = stringResource(R.string.entry_kind),
+            options = TransactionKind.entries,
+            selectedLabel = stringResource(selected.labelRes()),
+            optionLabel = { kind -> stringResource(kind.labelRes()) },
+            onSelect = onSelect,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
-            TransactionKind.entries.forEach { kind ->
-                FilterChip(
-                    selected = kind == selected,
-                    onClick = { onSelect(kind) },
-                    label = { Text(stringResource(kind.labelRes())) },
-                )
-            }
-        }
         if (selected == TransactionKind.LOAN) {
             Text(
                 text = stringResource(R.string.entry_loan_note),
@@ -276,33 +325,25 @@ private fun TransactionKindSelector(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategorySelector(
     categories: List<Category>,
     selectedId: Long?,
     onSelect: (Long) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
-        Text(
-            text = stringResource(R.string.entry_category),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
-            categories.forEach { category ->
-                FilterChip(
-                    selected = category.id == selectedId,
-                    onClick = { onSelect(category.id) },
-                    label = { Text(category.name) },
-                )
-            }
-        }
-    }
+    val selectedCategory = categories.firstOrNull { it.id == selectedId }
+    LedgerSelectField(
+        label = stringResource(R.string.entry_category),
+        options = categories,
+        selectedLabel = selectedCategory?.name.orEmpty(),
+        optionLabel = { category -> category.name },
+        onSelect = { category -> onSelect(category.id) },
+    )
 }
 
 internal fun TransactionType.labelRes(): Int = when (this) {
     TransactionType.EXPENSE -> R.string.transaction_type_expense
     TransactionType.INCOME -> R.string.transaction_type_income
     TransactionType.TRANSFER -> R.string.transaction_type_transfer
+    TransactionType.SAVINGS -> R.string.transaction_type_savings
 }

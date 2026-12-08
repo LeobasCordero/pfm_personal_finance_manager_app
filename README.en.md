@@ -38,17 +38,20 @@ From the root, with JDK 17.0.21.1 first on `PATH`:
 
 ```bash
 ./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/pfm_ver<version>_<yyyyMMdd>.apk
 ```
+
+The generated APK is named `pfm_ver<version>.apk` when `versionName` changes compared to `main`, or `pfm_ver<version>_<yyyyMMdd>.apk` when the version has not changed.
 
 Android Studio opens the same project and runs the debug variant. The debug keystore stays on the machine of the person testing, outside the repository.
 
-When the app opens, the screen is **Movement** (with tabs for recording movements and managing templates). The navigation menu reaches the dashboard, accounts, charts, report, strategies, goals, financial glossary, and options. Opening the app again returns to Movement.
+When the app opens, the screen is **Movement** (with tabs for recording movements —including the `Savings` type— and managing templates). The navigation menu reaches the dashboard, accounts, charts (with a monthly daily-detail filter and 3-month projection), report (with financial health tips in the monthly summary), strategies, goals and savings (open-ended savings with no expiration date and history in a separate tab), financial glossary, and options. Opening the app again returns to Movement.
 
 ## Options
 
 From **Options**, you configure the app's local preferences:
 
+- **Preferred currency**: sets the app's base currency (`MXN` by default) and automatically converts multi-currency contributions using the locally saved rates.
 - **Local reminders**: scheduled with WorkManager and delivered through the device's `NotificationManager`, with no external push services. You can configure advance days for upcoming payments, the daily reminder time, alerts for goals without a deposit in the current period, and the monthly reconciliation reminder.
 - **Exchange rates**: fetches `USD`, `JPY`, `CAD`, `HKD`, and `SGD` rates against `MXN` from Frankfurter daily via WorkManager or on demand from Options. `USD` has priority; if a secondary currency fails on the first attempt of the day, it retries on the next day while preserving the last saved snapshot.
 - **Google Drive backup, restore, and local database reset**: stores a single `.pfmbackup` file in `/backup-mpf/`, replacing the previous one, lets you restore local data, and includes a confirmed action to reset the local database to defaults during testing. It runs manually or on a daily WorkManager schedule at the configured time. The Google Drive session is stored encrypted on the device with `AndroidKeyStore`, and backups never include secrets or the Gemini API key.

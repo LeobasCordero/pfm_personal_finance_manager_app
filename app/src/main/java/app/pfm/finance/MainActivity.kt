@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
 
 private fun buildOptionsActions(viewModel: OptionsViewModel): OptionsActions = OptionsActions(
     onThemeChange = viewModel::onThemeChange,
+    onPreferredCurrencyChange = viewModel::onPreferredCurrencyChange,
     onMonthlyIncomeChange = viewModel::onMonthlyIncomeChange,
     onUsdExchangeRateChange = viewModel::onUsdExchangeRateChange,
     onSavePreferences = viewModel::onSavePreferences,

@@ -1,5 +1,6 @@
 package app.pfm.finance.presentation
 
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.FakeExchangeRateRepository
 import app.pfm.finance.domain.FakePreferencesRepository
 import app.pfm.finance.domain.model.AppPreferences
@@ -72,6 +73,22 @@ class OptionsViewModelTest : MainDispatcherRule() {
         assertEquals(ThemeMode.Ink, viewModel.state.value.theme)
         assertEquals("18500", viewModel.state.value.monthlyIncome)
         assertEquals(AppThemeMode.INK, repository.observePreferences().first().themeMode)
+    }
+
+    @Test
+    fun persistsPreferredCurrencyChangeWithoutOverwritingDraftFields() = runTest(dispatcher) {
+        val repository = FakePreferencesRepository()
+        val scheduler = FakeReminderScheduler()
+        val viewModel = createViewModel(repository, scheduler)
+        advanceUntilIdle()
+
+        viewModel.onMonthlyIncomeChange("24000")
+        viewModel.onPreferredCurrencyChange(CurrencyCode.USD)
+        advanceUntilIdle()
+
+        assertEquals(CurrencyCode.USD, viewModel.state.value.preferredCurrency)
+        assertEquals("24000", viewModel.state.value.monthlyIncome)
+        assertEquals(CurrencyCode.USD, repository.observePreferences().first().preferredCurrency)
     }
 
     @Test
