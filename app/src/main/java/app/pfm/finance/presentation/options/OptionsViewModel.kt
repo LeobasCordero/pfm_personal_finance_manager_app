@@ -82,54 +82,10 @@ class OptionsViewModel private constructor(
         viewModelScope.launch {
             preferencesRepository.observePreferences().collect { prefs ->
                 lastPersistedPrefs = prefs
-                _state.update { current -> syncWithPreferences(current, prefs) }
+                val wasHydrated = hydrated
+                hydrated = true
+                _state.update { current -> syncOptionsWithPreferences(current, prefs, wasHydrated) }
             }
-        }
-    }
-
-    private fun syncWithPreferences(
-        current: OptionsUiState,
-        prefs: AppPreferences,
-    ): OptionsUiState {
-        val syncedTheme = prefs.themeMode.toUi()
-        val exchangeRateDate = prefs.exchangeRateDate?.toString()
-        val usdPerMxnDisplay = formatRateDisplay(prefs.usdPerMxn)
-        val jpyPerMxnDisplay = formatRateDisplay(prefs.jpyPerMxn)
-        val cadPerMxnDisplay = formatRateDisplay(prefs.cadPerMxn)
-        val hkdPerMxnDisplay = formatRateDisplay(prefs.hkdPerMxn)
-        val sgdPerMxnDisplay = formatRateDisplay(prefs.sgdPerMxn)
-        return if (!hydrated) {
-            hydrated = true
-            current.copy(
-                theme = syncedTheme,
-                monthlyIncome = prefs.monthlyIncome.toPlainString(),
-                usdExchangeRate = prefs.usdToMxnRate.toPlainString(),
-                exchangeRateDate = exchangeRateDate,
-                usdPerMxnDisplay = usdPerMxnDisplay,
-                jpyPerMxnDisplay = jpyPerMxnDisplay,
-                cadPerMxnDisplay = cadPerMxnDisplay,
-                hkdPerMxnDisplay = hkdPerMxnDisplay,
-                sgdPerMxnDisplay = sgdPerMxnDisplay,
-                remindersEnabled = prefs.remindersEnabled,
-                leadDays = prefs.paymentReminderLeadDays.toString(),
-                reminderHour = prefs.reminderHour.toString(),
-                reminderMinute = formatTwoDigits(prefs.reminderMinute),
-                backupScheduleEnabled = prefs.backupScheduleEnabled,
-                backupHour = prefs.backupHour.toString(),
-                backupMinute = formatTwoDigits(prefs.backupMinute),
-                lockOnResumeEnabled = prefs.lockOnResumeEnabled,
-            )
-        } else {
-            current.copy(
-                theme = syncedTheme,
-                exchangeRateDate = exchangeRateDate,
-                usdPerMxnDisplay = usdPerMxnDisplay,
-                jpyPerMxnDisplay = jpyPerMxnDisplay,
-                cadPerMxnDisplay = cadPerMxnDisplay,
-                hkdPerMxnDisplay = hkdPerMxnDisplay,
-                sgdPerMxnDisplay = sgdPerMxnDisplay,
-                lockOnResumeEnabled = prefs.lockOnResumeEnabled,
-            )
         }
     }
 
@@ -137,6 +93,13 @@ class OptionsViewModel private constructor(
         _state.update { it.copy(theme = theme) }
         viewModelScope.launch {
             updatePreferencesUseCase.updateThemeMode(theme.toDomain())
+        }
+    }
+
+    fun onPreferredCurrencyChange(currency: CurrencyCode) {
+        _state.update { it.copy(preferredCurrency = currency) }
+        viewModelScope.launch {
+            updatePreferencesUseCase.updatePreferredCurrency(currency)
         }
     }
 

@@ -49,6 +49,19 @@ fun convertFromMxn(
     }
 }
 
+fun convertCurrency(
+    amount: BigDecimal,
+    from: CurrencyCode,
+    to: CurrencyCode,
+    preferences: AppPreferences,
+): BigDecimal {
+    if (from == to) {
+        return amount.setScale(to.minorUnitScale, RoundingMode.HALF_UP)
+    }
+    val amountMxn = convertToMxn(amount, from, preferences)
+    return convertFromMxn(amountMxn, to, preferences)
+}
+
 private fun BigDecimal?.invertRateOrNull(): BigDecimal? =
     this?.takeIf { it > BigDecimal.ZERO }
         ?.let { rate -> BigDecimal.ONE.divide(rate, RATE_DIVISION_SCALE, RoundingMode.HALF_UP) }

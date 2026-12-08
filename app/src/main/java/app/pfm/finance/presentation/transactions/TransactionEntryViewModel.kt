@@ -111,6 +111,11 @@ class TransactionEntryViewModel private constructor(
             }
         }
         viewModelScope.launch {
+            accountRepository.observeAllAccounts().collect { allAccounts ->
+                _state.update { current -> current.copy(allAccounts = allAccounts) }
+            }
+        }
+        viewModelScope.launch {
             categoryRepository.observeActiveCategories().collect { activeCategories ->
                 _state.update { current -> applyActiveCategories(current, activeCategories) }
                 filterFlow.value = toDomainFilter(_state.value)

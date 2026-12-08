@@ -1,5 +1,6 @@
 package app.pfm.finance.data.repository
 
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.data.preferences.AppPreferencesDataStore
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
@@ -76,5 +77,9 @@ class DataStorePreferencesRepository @Inject constructor(
 
     override suspend fun updateLockOnResume(enabled: Boolean) {
         preferencesDataStore.updateLockOnResume(enabled)
+    }
+
+    override suspend fun updatePreferredCurrency(currency: CurrencyCode) {
+        preferencesDataStore.updatePreferredCurrency(currency)
     }
 }

@@ -172,6 +172,7 @@ class ReportsViewModelTest : MainDispatcherRule() {
         incomeTypeLabel = "Ingreso",
         expenseTypeLabel = "Gasto",
         transferTypeLabel = "Traspaso",
+        savingsTypeLabel = "Ahorro",
     )
 
     private class TestEnv(private val ioDispatcher: CoroutineDispatcher) {

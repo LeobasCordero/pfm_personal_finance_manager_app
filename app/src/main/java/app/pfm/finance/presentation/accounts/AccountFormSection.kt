@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -18,12 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AccountType
+import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.BoundedTextField
 import app.pfm.finance.presentation.components.IntegerRangeField
 import app.pfm.finance.presentation.components.LastFourDigitsField
@@ -61,13 +60,14 @@ internal fun AccountFormSection(
         )
         AccountTypeSelector(selected = state.type, onSelect = actions.onTypeChange)
         AccountCurrencySelector(selected = state.currency, onSelect = actions.onCurrencyChange)
-        AccountAmountInput(
-            value = state.initialAmount,
+        AmountField(
+            amount = state.initialAmount,
+            currency = state.currency,
+            issue = null,
+            onAmountChange = actions.onInitialAmountChange,
             label = stringResource(
                 if (state.isLiability) R.string.accounts_initial_debt else R.string.accounts_initial_balance,
             ),
-            currency = state.currency,
-            onValueChange = actions.onInitialAmountChange,
         )
         if (state.showLastFour) {
             LastFourDigitsField(
@@ -137,17 +137,19 @@ private fun LiabilityFieldsSection(
     onFieldChange: (LiabilityField, String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16)) {
-        AccountAmountInput(
-            value = state.minimumMonthlyPayment,
+        AmountField(
+            amount = state.minimumMonthlyPayment,
+            currency = state.currency,
+            issue = null,
+            onAmountChange = { onFieldChange(LiabilityField.MINIMUM_PAYMENT, it) },
             label = stringResource(R.string.accounts_minimum_payment),
-            currency = state.currency,
-            onValueChange = { onFieldChange(LiabilityField.MINIMUM_PAYMENT, it) },
         )
-        AccountAmountInput(
-            value = state.noInterestPayment,
-            label = stringResource(R.string.accounts_no_interest_payment),
+        AmountField(
+            amount = state.noInterestPayment,
             currency = state.currency,
-            onValueChange = { onFieldChange(LiabilityField.NO_INTEREST_PAYMENT, it) },
+            issue = null,
+            onAmountChange = { onFieldChange(LiabilityField.NO_INTEREST_PAYMENT, it) },
+            label = stringResource(R.string.accounts_no_interest_payment),
         )
         IntegerRangeField(
             value = state.cutoffDay,
@@ -163,55 +165,32 @@ private fun LiabilityFieldsSection(
             issue = null,
             onValueChange = { onFieldChange(LiabilityField.PAYMENT_DUE_DAY, it) },
         )
-        AccountAmountInput(
+        InterestRateInput(
             value = state.annualInterestRate,
             label = stringResource(R.string.accounts_interest_rate),
-            currency = CurrencyCode.MXN,
             onValueChange = { onFieldChange(LiabilityField.ANNUAL_INTEREST_RATE, it) },
-            showCurrencyPrefix = false,
         )
     }
 }
 
 @Composable
-private fun AccountAmountInput(
+private fun InterestRateInput(
     value: String,
     label: String,
-    currency: CurrencyCode,
     onValueChange: (String) -> Unit,
-    showCurrencyPrefix: Boolean = true,
 ) {
-    val currencyLabel = stringResource(currency.currencyLabelRes())
     OutlinedTextField(
         value = value,
         onValueChange = { proposed ->
-            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, currency)
+            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, CurrencyCode.MXN)
             if (sanitized != null) {
                 onValueChange(sanitized)
             }
         },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
-        prefix = if (showCurrencyPrefix) {
-            {
-                Text(
-                    text = currencyLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-            }
-        } else {
-            null
-        },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (currency.minorUnitScale == 0) {
-                KeyboardType.Number
-            } else {
-                KeyboardType.Decimal
-            },
-        ),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         textStyle = LedgerType.amount.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = MaterialTheme.typography.bodyLarge.fontSize,

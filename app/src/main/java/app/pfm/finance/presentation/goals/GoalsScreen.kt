@@ -1,5 +1,6 @@
 package app.pfm.finance.presentation.goals
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -41,6 +42,7 @@ fun GoalsDestination(
     GoalsScreen(
         state = state,
         actions = GoalsScreenActions(
+            onKindChange = viewModel::onKindChange,
             onNameChange = viewModel::onNameChange,
             onPurposeChange = viewModel::onPurposeChange,
             onTargetAmountChange = viewModel::onTargetAmountChange,
@@ -53,6 +55,8 @@ fun GoalsDestination(
             onStartContribution = viewModel::onStartContribution,
             onCancelContribution = viewModel::onCancelContribution,
             onContributionAmountChange = viewModel::onContributionAmountChange,
+            onContributionCurrencyChange = viewModel::onContributionCurrencyChange,
+            onContributionAccountChange = viewModel::onContributionAccountChange,
             onContributionDateChange = viewModel::onContributionDateChange,
             onContributionNoteChange = viewModel::onContributionNoteChange,
             onSaveContribution = viewModel::onSaveContribution,
@@ -76,20 +80,11 @@ fun GoalsScreen(
     GoalsFeedbackEffects(feedback = state.feedback, actions = actions)
 
     Column(modifier = modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = {
-                    Text(stringResource(if (state.isEditing) R.string.goals_form_edit else R.string.goals_tab_new))
-                },
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text(stringResource(R.string.goals_tab_list)) },
-            )
-        }
+        GoalsTabBar(
+            selectedTab = selectedTab,
+            isEditing = state.isEditing,
+            onSelectTab = { selectedTab = it },
+        )
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -105,20 +100,17 @@ fun GoalsScreen(
             if (state.pendingReminderCount > 0) {
                 GoalsReminderBanner(pendingCount = state.pendingReminderCount)
             }
-            if (selectedTab == 0) {
-                GoalFormSection(state = state, actions = actions)
-            } else {
-                ActiveGoalsSection(
-                    state = state,
-                    actions = actions.copy(
-                        onStartEditGoal = { goal ->
-                            actions.onStartEditGoal(goal)
-                            selectedTab = 0
-                        },
-                    ),
-                    onOpenDetail = { progress -> detailGoalId = progress.goal.id },
-                )
-            }
+            GoalsTabContent(
+                selectedTab = selectedTab,
+                state = state,
+                actions = actions.copy(
+                    onStartEditGoal = { goal ->
+                        actions.onStartEditGoal(goal)
+                        selectedTab = 0
+                    },
+                ),
+                onOpenDetail = { progress -> detailGoalId = progress.goal.id },
+            )
         }
     }
 
@@ -128,6 +120,71 @@ fun GoalsScreen(
             progress = selectedProgress,
             onDismiss = { detailGoalId = null },
             onSaveReminder = actions.onSaveGoalReminder,
+        )
+    }
+}
+
+@Composable
+private fun GoalsTabBar(
+    selectedTab: Int,
+    isEditing: Boolean,
+    onSelectTab: (Int) -> Unit,
+) {
+    PrimaryScrollableTabRow(selectedTabIndex = selectedTab) {
+        Tab(
+            selected = selectedTab == 0,
+            onClick = { onSelectTab(0) },
+            text = {
+                Text(stringResource(if (isEditing) R.string.goals_form_edit else R.string.goals_tab_new))
+            },
+        )
+        Tab(
+            selected = selectedTab == 1,
+            onClick = { onSelectTab(1) },
+            text = { Text(stringResource(R.string.goals_tab_list)) },
+        )
+        Tab(
+            selected = selectedTab == 2,
+            onClick = { onSelectTab(2) },
+            text = { Text(stringResource(R.string.goals_tab_savings)) },
+        )
+        Tab(
+            selected = selectedTab == 3,
+            onClick = { onSelectTab(3) },
+            text = { Text(stringResource(R.string.goals_tab_history)) },
+        )
+    }
+}
+
+@Composable
+private fun GoalsTabContent(
+    selectedTab: Int,
+    state: GoalsUiState,
+    actions: GoalsScreenActions,
+    onOpenDetail: (GoalProgress) -> Unit,
+) {
+    when (selectedTab) {
+        0 -> GoalFormSection(state = state, actions = actions)
+        1 -> GoalsListSection(
+            headingRes = R.string.goals_active_list,
+            emptyRes = R.string.goals_empty,
+            items = state.goalItems,
+            state = state,
+            actions = actions,
+            onOpenDetail = onOpenDetail,
+        )
+        2 -> GoalsListSection(
+            headingRes = R.string.goals_savings_list,
+            emptyRes = R.string.goals_savings_empty,
+            items = state.savingsItems,
+            state = state,
+            actions = actions,
+            onOpenDetail = onOpenDetail,
+        )
+        else -> GoalHistorySection(
+            goals = state.goals,
+            accounts = state.allAccounts,
+            preferences = state.preferences,
         )
     }
 }
@@ -178,15 +235,19 @@ private fun GoalsReminderBanner(pendingCount: Int) {
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
-private fun ActiveGoalsSection(
+private fun GoalsListSection(
+    @StringRes headingRes: Int,
+    @StringRes emptyRes: Int,
+    items: List<GoalProgress>,
     state: GoalsUiState,
     actions: GoalsScreenActions,
     onOpenDetail: (GoalProgress) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16)) {
         Text(
-            text = stringResource(R.string.goals_active_list),
+            text = stringResource(headingRes),
             style = MaterialTheme.typography.titleLarge,
         )
         when {
@@ -195,12 +256,12 @@ private fun ActiveGoalsSection(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            state.goals.isEmpty() -> Text(
-                text = stringResource(R.string.goals_empty),
+            items.isEmpty() -> Text(
+                text = stringResource(emptyRes),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            else -> state.goals.forEach { progress ->
+            else -> items.forEach { progress ->
                 GoalCardSection(
                     progress = progress,
                     state = state,

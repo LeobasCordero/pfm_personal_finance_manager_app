@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package app.pfm.finance.presentation.transactions
 
 import app.pfm.finance.core.util.CaptureLimits
@@ -41,7 +43,9 @@ internal fun categoriesForType(
 ): List<Category> = when (type) {
     TransactionType.EXPENSE -> categories.filter { it.type == CategoryType.EXPENSE }
     TransactionType.INCOME -> categories.filter { it.type == CategoryType.INCOME }
-    TransactionType.TRANSFER -> categories
+    TransactionType.TRANSFER,
+    TransactionType.SAVINGS,
+    -> categories
         .filter { it.type == CategoryType.EXPENSE }
         .ifEmpty { categories }
 }
@@ -128,6 +132,7 @@ internal fun applyTypeChange(
         type = type,
         selectedCategoryId = resolvedCategoryId,
         targetAccountId = resolvedTargetId,
+        selectedGoalId = if (type == TransactionType.SAVINGS) current.selectedGoalId else null,
         error = null,
         invalidDate = false,
         savedFeedback = false,
@@ -195,7 +200,7 @@ internal fun buildTransactionFromState(state: TransactionEntryUiState): ParsedTr
             Transaction(
                 date = parsedDate,
                 accountId = accountId,
-                targetAccountId = if (state.type == TransactionType.TRANSFER) {
+                targetAccountId = if (state.type.requiresTargetAccount()) {
                     state.targetAccountId
                 } else {
                     null
@@ -205,11 +210,14 @@ internal fun buildTransactionFromState(state: TransactionEntryUiState): ParsedTr
                 amount = BigDecimal(state.amount),
                 type = state.type,
                 kind = state.selectedKind,
-                goalId = state.selectedGoalId,
+                goalId = if (state.type == TransactionType.SAVINGS) state.selectedGoalId else null,
             ),
         )
     }
 }
+
+internal fun TransactionType.requiresTargetAccount(): Boolean =
+    this == TransactionType.TRANSFER || this == TransactionType.SAVINGS
 
 internal fun resolveTargetAccountId(
     accounts: List<Account>,
@@ -217,7 +225,7 @@ internal fun resolveTargetAccountId(
     sourceId: Long?,
     currentTargetId: Long?,
 ): Long? {
-    if (type != TransactionType.TRANSFER) {
+    if (!type.requiresTargetAccount()) {
         return null
     }
     val validCurrent = currentTargetId?.takeIf { id ->

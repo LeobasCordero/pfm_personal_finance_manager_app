@@ -3,11 +3,18 @@ package app.pfm.finance.domain
 import app.pfm.finance.core.util.CaptureIssue
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.domain.model.Account
+import app.pfm.finance.domain.model.AccountType
+import app.pfm.finance.domain.model.Category
+import app.pfm.finance.domain.model.CategoryType
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.DomainResult
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.SavingsGoal
+import app.pfm.finance.domain.model.TransactionFilter
+import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.usecase.DeactivateSavingsGoalUseCase
 import app.pfm.finance.domain.usecase.GenerateSavingsSuggestionsUseCase
 import app.pfm.finance.domain.usecase.ObserveSavingsGoalsUseCase
@@ -260,6 +267,108 @@ class SavingsGoalsUseCasesTest {
         assertNull(openPlan.suggestedMonthlyContribution)
         assertNull(openPlan.estimatedMonthsToGoal)
         assertNull(openPlan.fitsViableSavings)
+    }
+
+    @Test
+    fun savingsKindForcesNullTargetDateAllowsZeroTargetAndComputesPreferredCurrency() = runTest {
+        val fixture = createFixture()
+        fixture.preferencesRepository.updateUsdExchangeRate(
+            rate = BigDecimal("20.00"),
+            updatedAt = Instant.parse("2026-04-15T12:00:00Z"),
+        )
+        fixture.preferencesRepository.updatePreferredCurrency(CurrencyCode.USD)
+
+        val savingsId = assertIs<DomainResult.Success<Long>>(
+            fixture.saveGoal(
+                SavingsGoal(
+                    name = "Colchon libre",
+                    targetAmount = BigDecimal.ZERO,
+                    currency = CurrencyCode.MXN,
+                    targetDate = LocalDate(2026, 12, 31),
+                    kind = GoalKind.SAVINGS,
+                ),
+            ),
+        ).value
+
+        val savedGoal = fixture.goalRepository.getGoalById(savingsId)
+        assertNull(savedGoal?.targetDate)
+        assertEquals(GoalKind.SAVINGS, savedGoal?.kind)
+
+        assertIs<DomainResult.Success<Long>>(
+            fixture.recordContribution(
+                GoalContribution(
+                    goalId = savingsId,
+                    date = sampleToday,
+                    amount = BigDecimal("2000.00"),
+                    currency = CurrencyCode.MXN,
+                ),
+            ),
+        )
+
+        val progress = fixture.observeGoals(today = sampleToday).first().single()
+        assertEquals(BigDecimal("2000.00"), progress.savedAmount)
+        assertEquals(BigDecimal("0.00"), progress.remainingAmount)
+        assertEquals(0, progress.progressPercent)
+        assertFalse(progress.isCompleted)
+        assertFalse(progress.needsContributionThisMonth)
+        assertEquals(CurrencyCode.USD, progress.preferredCurrency)
+        assertEquals(BigDecimal("100.00"), progress.savedInPreferredCurrency)
+    }
+
+    @Test
+    fun recordingContributionWithAccountAndForeignCurrencyConvertsAndDebitsAccount() = runTest {
+        val accountRepo = FakeAccountRepository()
+        val categoryRepo = FakeCategoryRepository()
+        val goalRepo = FakeSavingsGoalRepository()
+        val prefsRepo = FakePreferencesRepository()
+        prefsRepo.updateUsdExchangeRate(BigDecimal("20.00"), Instant.parse("2026-04-15T12:00:00Z"))
+        val txRepo = FakeTransactionRepository(accountRepo, goalRepo)
+
+        val debitId = accountRepo.save(
+            Account(
+                name = "Debito MXN",
+                alias = "Nomina",
+                type = AccountType.DEBIT,
+                currency = CurrencyCode.MXN,
+                initialBalance = BigDecimal("5000.00"),
+                currentBalance = BigDecimal("5000.00"),
+            ),
+        )
+        categoryRepo.save(Category(name = "Ahorro", iconName = "savings", type = CategoryType.EXPENSE))
+        val goalId = goalRepo.upsertGoal(
+            SavingsGoal(name = "Viaje MXN", targetAmount = BigDecimal("10000.00"), currency = CurrencyCode.MXN),
+        )
+
+        val recordUseCase = RecordGoalContributionUseCase(
+            savingsGoalRepository = goalRepo,
+            accountRepository = accountRepo,
+            categoryRepository = categoryRepo,
+            transactionRepository = txRepo,
+            preferencesRepository = prefsRepo,
+        )
+
+        val result = recordUseCase(
+            GoalContribution(
+                goalId = goalId,
+                date = sampleToday,
+                amount = BigDecimal("50.00"),
+                currency = CurrencyCode.USD,
+                accountId = debitId,
+                note = "Ahorro en dolares",
+            ),
+        )
+
+        assertIs<DomainResult.Success<Long>>(result)
+        assertEquals(BigDecimal("4000.00"), accountRepo.getById(debitId)?.currentBalance)
+        val recordedTx = txRepo.observeFiltered(TransactionFilter()).first().single()
+        assertEquals(TransactionType.SAVINGS, recordedTx.type)
+        assertEquals(BigDecimal("1000.00"), recordedTx.amount)
+        assertEquals(goalId, recordedTx.goalId)
+        val savedContribution = goalRepo.observeAllContributions().first().single()
+        assertEquals(CurrencyCode.USD, savedContribution.currency)
+        assertEquals(BigDecimal("50.00"), savedContribution.amount)
+        assertEquals(BigDecimal("1000.00"), savedContribution.convertedAmount)
+        assertEquals(debitId, savedContribution.accountId)
     }
 
     private fun createFixture(): Fixture {

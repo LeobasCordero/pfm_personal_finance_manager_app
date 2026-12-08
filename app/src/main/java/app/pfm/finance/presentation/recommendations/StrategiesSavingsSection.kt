@@ -16,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.CategorySpending
 import app.pfm.finance.domain.model.SavingsSuggestionSummary
 import app.pfm.finance.domain.model.YearMonthKey
+import app.pfm.finance.presentation.components.FormattedAmountText
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 import java.math.BigDecimal
@@ -84,12 +86,10 @@ private fun SavingsMetricCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     val amountStyle = if (emphasized) {
-        LedgerType.amount.copy(color = MaterialTheme.colorScheme.onSurface)
+        LedgerType.amount
     } else {
         LedgerType.amount.copy(
-            color = MaterialTheme.colorScheme.onSurface,
             fontSize = MaterialTheme.typography.titleLarge.fontSize,
             lineHeight = MaterialTheme.typography.titleLarge.lineHeight,
         )
@@ -108,8 +108,9 @@ private fun SavingsMetricCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = "$mxnLabel ${amount.toPlainString()}",
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = amount,
                 style = amountStyle,
             )
         }
@@ -140,7 +141,6 @@ private fun TopExpenseCategoriesSection(categories: List<CategorySpending>) {
 
 @Composable
 private fun CategorySpendingRow(item: CategorySpending) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -154,10 +154,10 @@ private fun CategorySpendingRow(item: CategorySpending) {
             modifier = Modifier.weight(1f),
         )
         Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = "$mxnLabel ${item.amountMxn.toPlainString()}",
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = item.amountMxn,
                 style = LedgerType.amount.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                     lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
                 ),

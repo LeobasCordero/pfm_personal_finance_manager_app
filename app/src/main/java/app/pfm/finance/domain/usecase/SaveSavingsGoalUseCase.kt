@@ -5,6 +5,7 @@ import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.DomainResult
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.repository.SavingsGoalRepository
 import javax.inject.Inject
@@ -26,6 +27,7 @@ class SaveSavingsGoalUseCase @Inject constructor(
             val normalizedGoal = goal.copy(
                 name = trimmedName,
                 purpose = trimmedPurpose,
+                targetDate = if (goal.kind == GoalKind.SAVINGS) null else goal.targetDate,
             )
             DomainResult.Success(savingsGoalRepository.upsertGoal(normalizedGoal))
         }
@@ -46,6 +48,11 @@ class SaveSavingsGoalUseCase @Inject constructor(
             nameIssue != null -> DomainError.CaptureValidation(DomainField.GOAL_NAME, nameIssue)
             purposeIssue != null ->
                 DomainError.CaptureValidation(DomainField.GOAL_PURPOSE, purposeIssue)
+            goal.kind == GoalKind.SAVINGS -> validateNonNegativeMoney(
+                amount = goal.targetAmount,
+                currency = goal.currency,
+                field = DomainField.GOAL_TARGET_AMOUNT,
+            )
             else -> validatePositiveMoney(
                 amount = goal.targetAmount,
                 currency = goal.currency,

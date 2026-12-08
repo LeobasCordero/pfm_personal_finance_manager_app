@@ -10,13 +10,19 @@ import app.pfm.finance.domain.model.CategoryType
 import app.pfm.finance.domain.model.DomainError
 import app.pfm.finance.domain.model.DomainField
 import app.pfm.finance.domain.model.DomainResult
+import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.Transaction
+import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionType
+import app.pfm.finance.domain.model.TransferLeg
 import app.pfm.finance.domain.usecase.AddTransactionUseCase
 import java.math.BigDecimal
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import org.testng.annotations.Test
 
@@ -205,6 +211,122 @@ class AddTransactionUseCaseTest {
         )
 
         assertEquals(DomainResult.Failure(DomainError.AccountInactive), result)
+    }
+
+    @Test
+    fun savingsTransactionUpdatesBothAccountsCreatesPairedLegsAndGoalContribution() = runTest {
+        val fixture = createSavingsFixture(usdRate = "20.00")
+        val usdDebitId = fixture.saveUsdAccount("USD Debit", "USD", AccountType.DEBIT, "500.00")
+        val savingsVaultId = fixture.saveUsdAccount("Ahorro USD", "Vault", AccountType.INVESTMENT, "100.00")
+        val categoryId = fixture.categoryRepository.save(
+            Category(name = "Ahorro", iconName = "savings", type = CategoryType.EXPENSE),
+        )
+        val goalId = fixture.goalRepository.upsertGoal(
+            SavingsGoal(name = "Meta MXN", targetAmount = BigDecimal("10000.00"), currency = CurrencyCode.MXN),
+        )
+
+        val result = fixture.useCase(
+            Transaction(
+                date = sampleDate,
+                accountId = usdDebitId,
+                targetAccountId = savingsVaultId,
+                categoryId = categoryId,
+                concept = "Aporte mensual",
+                amount = BigDecimal("50.00"),
+                type = TransactionType.SAVINGS,
+                goalId = goalId,
+            ),
+        )
+
+        assertIs<DomainResult.Success<Long>>(result)
+        assertEquals(BigDecimal("450.00"), fixture.accountRepository.getById(usdDebitId)?.currentBalance)
+        assertEquals(BigDecimal("150.00"), fixture.accountRepository.getById(savingsVaultId)?.currentBalance)
+
+        val allTx = fixture.transactionRepository.observeFiltered(TransactionFilter()).first()
+        assertEquals(2, allTx.size)
+        assertEquals(setOf(TransferLeg.OUTFLOW, TransferLeg.INFLOW), allTx.map { it.transferLeg }.toSet())
+
+        val contribution = assertNotNull(fixture.transactionRepository.lastGoalContribution)
+        assertEquals(CurrencyCode.USD, contribution.currency)
+        assertEquals(BigDecimal("50.00"), contribution.amount)
+        assertEquals(BigDecimal("1000.00"), contribution.convertedAmount)
+        assertEquals(usdDebitId, contribution.accountId)
+    }
+
+    @Test
+    fun savingsTransactionRejectsMissingOrSameTargetAccount() = runTest {
+        val fixture = createFixture()
+        val debitId = fixture.saveDebit(balance = "1000.00")
+        val categoryId = fixture.saveCategory()
+
+        val missingTarget = fixture.useCase(
+            Transaction(
+                date = sampleDate,
+                accountId = debitId,
+                targetAccountId = null,
+                categoryId = categoryId,
+                concept = "Ahorro",
+                amount = BigDecimal("100.00"),
+                type = TransactionType.SAVINGS,
+            ),
+        )
+        assertEquals(DomainResult.Failure(DomainError.MissingTargetAccount), missingTarget)
+
+        val sameTarget = fixture.useCase(
+            Transaction(
+                date = sampleDate,
+                accountId = debitId,
+                targetAccountId = debitId,
+                categoryId = categoryId,
+                concept = "Ahorro",
+                amount = BigDecimal("100.00"),
+                type = TransactionType.SAVINGS,
+            ),
+        )
+        assertEquals(DomainResult.Failure(DomainError.SameTransferAccount), sameTarget)
+    }
+
+    private suspend fun createSavingsFixture(usdRate: String): SavingsFixture {
+        val accountRepository = FakeAccountRepository()
+        val categoryRepository = FakeCategoryRepository()
+        val goalRepository = FakeSavingsGoalRepository()
+        val preferencesRepository = FakePreferencesRepository()
+        preferencesRepository.updateUsdExchangeRate(BigDecimal(usdRate), Instant.fromEpochSeconds(0L))
+        val transactionRepository = FakeTransactionRepository(accountRepository, goalRepository)
+        val useCase = AddTransactionUseCase(
+            accountRepository = accountRepository,
+            categoryRepository = categoryRepository,
+            transactionRepository = transactionRepository,
+            savingsGoalRepository = goalRepository,
+            preferencesRepository = preferencesRepository,
+        )
+        return SavingsFixture(
+            accountRepository = accountRepository,
+            categoryRepository = categoryRepository,
+            goalRepository = goalRepository,
+            transactionRepository = transactionRepository,
+            useCase = useCase,
+        )
+    }
+
+    private class SavingsFixture(
+        val accountRepository: FakeAccountRepository,
+        val categoryRepository: FakeCategoryRepository,
+        val goalRepository: FakeSavingsGoalRepository,
+        val transactionRepository: FakeTransactionRepository,
+        val useCase: AddTransactionUseCase,
+    ) {
+        suspend fun saveUsdAccount(name: String, alias: String, type: AccountType, balance: String): Long =
+            accountRepository.save(
+                Account(
+                    name = name,
+                    alias = alias,
+                    type = type,
+                    currency = CurrencyCode.USD,
+                    initialBalance = BigDecimal(balance),
+                    currentBalance = BigDecimal(balance),
+                ),
+            )
     }
 
     private fun createFixture(): Fixture {

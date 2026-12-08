@@ -23,13 +23,19 @@ import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CurrencyCode
-import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.core.util.MoneyFormatter
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.GoalPlan
 import app.pfm.finance.domain.model.GoalProgress
+import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.BoundedTextField
+import app.pfm.finance.presentation.components.FormattedAmountText
 import app.pfm.finance.presentation.components.LedgerDatePickerField
+import app.pfm.finance.presentation.components.LedgerSelectField
+import app.pfm.finance.presentation.components.currencyLabelRes
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
+import java.math.BigDecimal
 
 @Composable
 internal fun GoalCardSection(
@@ -40,40 +46,35 @@ internal fun GoalCardSection(
     onOpenDetail: () -> Unit = {},
 ) {
     val goal = progress.goal
-    val currencyLabel = stringResource(goal.currency.goalLabelRes())
+    val isOpenSavings = goal.kind == GoalKind.SAVINGS && goal.targetAmount.compareTo(BigDecimal.ZERO) == 0
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(LedgerSpacing.s12),
-            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12),
+            modifier = Modifier.padding(LedgerSpacing.s16),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
         ) {
             GoalCardHeader(progress = progress)
-            GoalProgressSummary(progress = progress, currencyLabel = currencyLabel)
-            GoalPlanSummary(
-                isCompleted = progress.isCompleted,
-                plan = progress.plan,
-                currencyLabel = currencyLabel,
-            )
+            GoalProgressSummary(progress = progress, isOpenSavings = isOpenSavings)
+            if (!isOpenSavings) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                GoalPlanSummary(
+                    isCompleted = progress.isCompleted,
+                    plan = progress.plan,
+                    currency = goal.currency,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             GoalCardActionsRow(
                 progress = progress,
                 actions = actions,
                 onOpenDetail = onOpenDetail,
             )
             if (state.contributingGoalId == goal.id) {
-                GoalContributionInlineForm(
-                    state = state,
-                    currency = goal.currency,
-                    actions = actions,
-                )
+                GoalContributionInlineForm(state = state, actions = actions)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            GoalContributionsHistory(
-                contributions = progress.contributions,
-                currencyLabel = currencyLabel,
-            )
         }
     }
 }
@@ -81,8 +82,21 @@ internal fun GoalCardSection(
 @Composable
 private fun GoalCardHeader(progress: GoalProgress) {
     val goal = progress.goal
-    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4)) {
+    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
         Text(text = goal.name, style = MaterialTheme.typography.titleMedium)
+        if (goal.kind == GoalKind.SAVINGS) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Text(
+                    text = stringResource(R.string.goals_no_expiration_badge),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = LedgerSpacing.s8, vertical = LedgerSpacing.s4),
+                )
+            }
+        }
         if (goal.purpose.isNotBlank()) {
             Text(
                 text = goal.purpose,
@@ -91,7 +105,7 @@ private fun GoalCardHeader(progress: GoalProgress) {
             )
         }
         val targetDate = goal.targetDate
-        if (targetDate != null) {
+        if (goal.kind == GoalKind.GOAL && targetDate != null) {
             Text(
                 text = stringResource(R.string.goals_target_date_value, targetDate.toString()),
                 style = MaterialTheme.typography.bodySmall,
@@ -116,46 +130,63 @@ private fun GoalCardHeader(progress: GoalProgress) {
 @Composable
 private fun GoalProgressSummary(
     progress: GoalProgress,
-    currencyLabel: String,
+    isOpenSavings: Boolean,
 ) {
-    val amountStyle = LedgerType.amount.copy(
-        color = MaterialTheme.colorScheme.onSurface,
-        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-        lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4)) {
-        Text(
-            text = stringResource(R.string.goals_progress_percent, progress.progressPercent),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        LinearProgressIndicator(
-            progress = { progress.progressPercent / 100f },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = stringResource(
-                R.string.goals_saved_amount,
-                currencyLabel,
-                progress.savedAmount.toPlainString(),
-            ),
-            style = amountStyle,
-        )
-        Text(
-            text = stringResource(
-                R.string.goals_target_amount_value,
-                currencyLabel,
-                progress.goal.targetAmount.toPlainString(),
-            ),
-            style = amountStyle,
-        )
-        Text(
-            text = stringResource(
-                R.string.goals_remaining_amount,
-                currencyLabel,
-                progress.remainingAmount.toPlainString(),
-            ),
-            style = amountStyle,
-        )
+    val goal = progress.goal
+    val showPreferredEquivalent = goal.currency != progress.preferredCurrency
+    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
+        if (isOpenSavings) {
+            FormattedAmountText(
+                currency = goal.currency,
+                amount = progress.savedAmount,
+                prefixLabel = stringResource(R.string.goals_saved_label),
+                style = LedgerType.amount.copy(
+                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight,
+                ),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (showPreferredEquivalent) {
+                FormattedAmountText(
+                    currency = progress.preferredCurrency,
+                    amount = progress.savedInPreferredCurrency,
+                    prefixLabel = stringResource(R.string.goals_preferred_equivalent),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.goals_progress_percent, progress.progressPercent),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            LinearProgressIndicator(
+                progress = { progress.progressPercent / 100f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FormattedAmountText(
+                currency = goal.currency,
+                amount = progress.savedAmount,
+                prefixLabel = stringResource(R.string.goals_saved_label),
+            )
+            if (showPreferredEquivalent) {
+                FormattedAmountText(
+                    currency = progress.preferredCurrency,
+                    amount = progress.savedInPreferredCurrency,
+                    prefixLabel = stringResource(R.string.goals_preferred_equivalent),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FormattedAmountText(
+                currency = goal.currency,
+                amount = goal.targetAmount,
+                prefixLabel = stringResource(R.string.goals_target_label),
+            )
+            FormattedAmountText(
+                currency = goal.currency,
+                amount = progress.remainingAmount,
+                prefixLabel = stringResource(R.string.goals_remaining_label),
+            )
+        }
     }
 }
 
@@ -163,9 +194,9 @@ private fun GoalProgressSummary(
 private fun GoalPlanSummary(
     isCompleted: Boolean,
     plan: GoalPlan,
-    currencyLabel: String,
+    currency: CurrencyCode,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4)) {
+    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
         Text(
             text = stringResource(R.string.goals_plan_heading),
             style = MaterialTheme.typography.titleSmall,
@@ -179,13 +210,10 @@ private fun GoalPlanSummary(
                 color = MaterialTheme.colorScheme.primary,
             )
             suggested != null && estimatedMonths != null -> {
-                Text(
-                    text = stringResource(
-                        R.string.goals_plan_suggested_monthly,
-                        currencyLabel,
-                        suggested.toPlainString(),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
+                FormattedAmountText(
+                    currency = currency,
+                    amount = suggested,
+                    prefixLabel = stringResource(R.string.goals_plan_suggested_label),
                 )
                 Text(
                     text = stringResource(R.string.goals_plan_estimated_months, estimatedMonths),
@@ -214,7 +242,7 @@ private fun GoalPlanViabilityLine(plan: GoalPlan) {
         false -> Text(
             text = stringResource(
                 R.string.goals_plan_exceeds_viable,
-                plan.localViableSavingsMxn.toPlainString(),
+                MoneyFormatter.formatAmount(plan.localViableSavingsMxn),
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
@@ -234,7 +262,10 @@ private fun GoalCardActionsRow(
     actions: GoalsScreenActions,
     onOpenDetail: () -> Unit,
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8),
+        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8),
+    ) {
         OutlinedButton(onClick = onOpenDetail) {
             Text(stringResource(R.string.goals_view_detail))
         }
@@ -256,7 +287,6 @@ private fun GoalCardActionsRow(
 @Composable
 private fun GoalContributionInlineForm(
     state: GoalsUiState,
-    currency: CurrencyCode,
     actions: GoalsScreenActions,
 ) {
     Surface(
@@ -265,7 +295,7 @@ private fun GoalContributionInlineForm(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(LedgerSpacing.s12),
+            modifier = Modifier.padding(LedgerSpacing.s16),
             verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12),
         ) {
             Text(
@@ -277,85 +307,86 @@ private fun GoalContributionInlineForm(
                 label = stringResource(R.string.goals_contribution_date),
                 onDateSelected = actions.onContributionDateChange,
             )
-            GoalAmountInput(
-                value = state.contributionAmount,
+            GoalContributionSelectors(state = state, actions = actions)
+            AmountField(
+                amount = state.contributionAmount,
+                currency = state.contributionCurrency,
+                issue = null,
+                onAmountChange = actions.onContributionAmountChange,
                 label = stringResource(R.string.goals_contribution_amount),
-                currency = currency,
-                onValueChange = actions.onContributionAmountChange,
             )
+            val preferredPreview = state.contributionPreferredPreview
+            if (preferredPreview != null) {
+                FormattedAmountText(
+                    currency = state.preferences.preferredCurrency,
+                    amount = preferredPreview,
+                    prefixLabel = stringResource(R.string.goals_preferred_equivalent),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             BoundedTextField(
                 value = state.contributionNote,
                 label = stringResource(R.string.goals_contribution_note),
                 maxLength = CaptureLimits.CONCEPT_MAX,
                 onValueChange = actions.onContributionNoteChange,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8),
-            ) {
-                Button(
-                    onClick = actions.onSaveContribution,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.goals_contribution_save))
-                }
-                OutlinedButton(
-                    onClick = actions.onCancelContribution,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.goals_contribution_cancel))
-                }
-            }
+            GoalContributionFormButtons(actions = actions)
         }
     }
 }
 
 @Composable
-private fun GoalContributionsHistory(
-    contributions: List<GoalContribution>,
-    currencyLabel: String,
+private fun GoalContributionSelectors(
+    state: GoalsUiState,
+    actions: GoalsScreenActions,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s8)) {
-        Text(
-            text = stringResource(R.string.goals_contributions_heading),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        if (contributions.isEmpty()) {
-            Text(
-                text = stringResource(R.string.goals_contributions_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            contributions.forEach { contribution ->
-                Column(verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s4)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = contribution.date.toString(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "$currencyLabel ${contribution.amount.toPlainString()}",
-                            style = LedgerType.amount.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
-                            ),
-                        )
-                    }
-                    if (contribution.note.isNotBlank()) {
-                        Text(
-                            text = contribution.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+    val accountOptions: List<Long?> = listOf<Long?>(null) + state.activeAccounts.map { it.id }
+    val selectedAccountLabel = state.activeAccounts
+        .firstOrNull { it.id == state.contributionAccountId }
+        ?.let { it.alias.ifBlank { it.name } }
+        ?: stringResource(R.string.goals_contribution_account_none)
+    LedgerSelectField(
+        label = stringResource(R.string.goals_contribution_currency),
+        options = CurrencyCode.entries,
+        selectedLabel = stringResource(state.contributionCurrency.currencyLabelRes()),
+        optionLabel = { stringResource(it.currencyLabelRes()) },
+        onSelect = actions.onContributionCurrencyChange,
+    )
+    LedgerSelectField(
+        label = stringResource(R.string.goals_contribution_account),
+        options = accountOptions,
+        selectedLabel = selectedAccountLabel,
+        optionLabel = { accountId ->
+            if (accountId == null) {
+                stringResource(R.string.goals_contribution_account_none)
+            } else {
+                state.activeAccounts
+                    .firstOrNull { it.id == accountId }
+                    ?.let { it.alias.ifBlank { it.name } }
+                    .orEmpty()
             }
+        },
+        onSelect = actions.onContributionAccountChange,
+    )
+}
+
+@Composable
+private fun GoalContributionFormButtons(actions: GoalsScreenActions) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8),
+    ) {
+        Button(
+            onClick = actions.onSaveContribution,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.goals_contribution_save))
+        }
+        OutlinedButton(
+            onClick = actions.onCancelContribution,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(stringResource(R.string.goals_contribution_cancel))
         }
     }
 }

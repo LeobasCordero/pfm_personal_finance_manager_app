@@ -1,6 +1,7 @@
 package app.pfm.finance.presentation.options
 
 import androidx.compose.runtime.Immutable
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.AppPreferences
 import app.pfm.finance.domain.model.AppThemeMode
 import app.pfm.finance.domain.model.DomainError
@@ -15,6 +16,7 @@ internal const val EXCHANGE_RATE_SCALE: Int = 4
 @Immutable
 data class OptionsUiState(
     val theme: ThemeMode = ThemeMode.Paper,
+    val preferredCurrency: CurrencyCode = CurrencyCode.MXN,
     val monthlyIncome: String = "",
     val usdExchangeRate: String = "",
     val preferencesSaved: Boolean = false,
@@ -48,6 +50,7 @@ data class OptionsUiState(
 @Immutable
 data class OptionsActions(
     val onThemeChange: (ThemeMode) -> Unit,
+    val onPreferredCurrencyChange: (CurrencyCode) -> Unit = {},
     val onMonthlyIncomeChange: (String) -> Unit,
     val onUsdExchangeRateChange: (String) -> Unit,
     val onSavePreferences: () -> Unit,
@@ -70,6 +73,54 @@ data class OptionsActions(
     val onConsumeFeedback: () -> Unit = {},
     val onDismissError: () -> Unit = {},
 )
+
+internal fun syncOptionsWithPreferences(
+    current: OptionsUiState,
+    prefs: AppPreferences,
+    hydrated: Boolean,
+): OptionsUiState {
+    val syncedTheme = prefs.themeMode.toUi()
+    val exchangeRateDate = prefs.exchangeRateDate?.toString()
+    val usdPerMxnDisplay = formatRateDisplay(prefs.usdPerMxn)
+    val jpyPerMxnDisplay = formatRateDisplay(prefs.jpyPerMxn)
+    val cadPerMxnDisplay = formatRateDisplay(prefs.cadPerMxn)
+    val hkdPerMxnDisplay = formatRateDisplay(prefs.hkdPerMxn)
+    val sgdPerMxnDisplay = formatRateDisplay(prefs.sgdPerMxn)
+    return if (!hydrated) {
+        current.copy(
+            theme = syncedTheme,
+            preferredCurrency = prefs.preferredCurrency,
+            monthlyIncome = prefs.monthlyIncome.toPlainString(),
+            usdExchangeRate = prefs.usdToMxnRate.toPlainString(),
+            exchangeRateDate = exchangeRateDate,
+            usdPerMxnDisplay = usdPerMxnDisplay,
+            jpyPerMxnDisplay = jpyPerMxnDisplay,
+            cadPerMxnDisplay = cadPerMxnDisplay,
+            hkdPerMxnDisplay = hkdPerMxnDisplay,
+            sgdPerMxnDisplay = sgdPerMxnDisplay,
+            remindersEnabled = prefs.remindersEnabled,
+            leadDays = prefs.paymentReminderLeadDays.toString(),
+            reminderHour = prefs.reminderHour.toString(),
+            reminderMinute = formatTwoDigits(prefs.reminderMinute),
+            backupScheduleEnabled = prefs.backupScheduleEnabled,
+            backupHour = prefs.backupHour.toString(),
+            backupMinute = formatTwoDigits(prefs.backupMinute),
+            lockOnResumeEnabled = prefs.lockOnResumeEnabled,
+        )
+    } else {
+        current.copy(
+            theme = syncedTheme,
+            preferredCurrency = prefs.preferredCurrency,
+            exchangeRateDate = exchangeRateDate,
+            usdPerMxnDisplay = usdPerMxnDisplay,
+            jpyPerMxnDisplay = jpyPerMxnDisplay,
+            cadPerMxnDisplay = cadPerMxnDisplay,
+            hkdPerMxnDisplay = hkdPerMxnDisplay,
+            sgdPerMxnDisplay = sgdPerMxnDisplay,
+            lockOnResumeEnabled = prefs.lockOnResumeEnabled,
+        )
+    }
+}
 
 internal fun sanitizeHourInput(proposed: String): String? =
     app.pfm.finance.core.util.CaptureValidator.sanitizeBoundedInteger(

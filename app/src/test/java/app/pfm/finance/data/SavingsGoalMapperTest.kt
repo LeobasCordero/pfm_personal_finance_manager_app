@@ -1,9 +1,11 @@
 package app.pfm.finance.data
 
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.data.local.entity.SavingsGoalEntity
 import app.pfm.finance.data.mapper.toDomain
 import app.pfm.finance.data.mapper.toEntity
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.SavingsGoal
 import java.math.BigDecimal
 import kotlin.test.assertEquals
@@ -90,9 +92,11 @@ class SavingsGoalMapperTest {
             date = LocalDate(2026, 4, 20),
             amount = BigDecimal("125.50"),
             note = "Bono mensual",
+            currency = CurrencyCode.USD,
         )
         val usdEntity = usdContribution.toEntity(CurrencyCode.USD)
         assertEquals(12_550L, usdEntity.amountMinor)
+        assertEquals("USD", usdEntity.currency)
         assertEquals(usdContribution, usdEntity.toDomain(CurrencyCode.USD))
 
         val jpyContribution = GoalContribution(
@@ -101,9 +105,69 @@ class SavingsGoalMapperTest {
             date = LocalDate(2026, 4, 25),
             amount = BigDecimal("15000"),
             note = "",
+            currency = CurrencyCode.JPY,
         )
         val jpyEntity = jpyContribution.toEntity(CurrencyCode.JPY)
         assertEquals(15_000L, jpyEntity.amountMinor)
+        assertEquals("JPY", jpyEntity.currency)
         assertEquals(jpyContribution, jpyEntity.toDomain(CurrencyCode.JPY))
+    }
+
+    @Test
+    fun savingsGoalKindSavingsRoundTripAndUnknownFallbackToGoal() {
+        val savings = SavingsGoal(
+            id = 4L,
+            name = "Ahorro libre",
+            purpose = "Colchon",
+            targetAmount = BigDecimal("10000.00"),
+            currency = CurrencyCode.MXN,
+            targetDate = null,
+            isActive = true,
+            createdAt = Instant.fromEpochMilliseconds(1_760_600_000_000L),
+            kind = GoalKind.SAVINGS,
+        )
+
+        val entity = savings.toEntity()
+        assertEquals("SAVINGS", entity.kind)
+        assertEquals(GoalKind.SAVINGS, entity.toDomain().kind)
+        assertEquals(savings, entity.toDomain())
+
+        val unknownKindEntity = SavingsGoalEntity(
+            id = 5L,
+            name = "Legacy",
+            purpose = "",
+            targetAmountMinor = 500_00L,
+            currency = CurrencyCode.MXN,
+            targetDate = null,
+            isActive = true,
+            createdAt = Instant.fromEpochMilliseconds(1_760_600_000_000L),
+            kind = "UNKNOWN_KIND",
+        )
+        assertEquals(GoalKind.GOAL, unknownKindEntity.toDomain().kind)
+    }
+
+    @Test
+    fun multiCurrencyGoalContributionPreservesConvertedAmountAccountAndTransactionIds() {
+        val contribution = GoalContribution(
+            id = 15L,
+            goalId = 1L,
+            date = LocalDate(2026, 5, 1),
+            amount = BigDecimal("100.00"),
+            note = "Aporte en dolares",
+            currency = CurrencyCode.USD,
+            convertedAmount = BigDecimal("2000.50"),
+            accountId = 7L,
+            transactionId = 99L,
+        )
+
+        val entity = contribution.toEntity(goalCurrency = CurrencyCode.MXN)
+        assertEquals(10_000L, entity.amountMinor)
+        assertEquals("USD", entity.currency)
+        assertEquals(200_050L, entity.convertedAmountMinorUnits)
+        assertEquals(7L, entity.accountId)
+        assertEquals(99L, entity.transactionId)
+
+        val restored = entity.toDomain(goalCurrency = CurrencyCode.MXN)
+        assertEquals(contribution, restored)
     }
 }

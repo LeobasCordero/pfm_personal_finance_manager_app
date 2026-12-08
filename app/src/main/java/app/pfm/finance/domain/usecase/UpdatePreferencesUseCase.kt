@@ -92,6 +92,11 @@ class UpdatePreferencesUseCase @Inject constructor(
         return DomainResult.Success(Unit)
     }
 
+    suspend fun updatePreferredCurrency(currency: CurrencyCode): DomainResult<Unit> {
+        preferencesRepository.updatePreferredCurrency(currency)
+        return DomainResult.Success(Unit)
+    }
+
     private fun isValidTime(hour: Int, minute: Int): Boolean =
         hour in AppPreferences.MIN_HOUR..AppPreferences.MAX_HOUR &&
             minute in AppPreferences.MIN_MINUTE..AppPreferences.MAX_MINUTE

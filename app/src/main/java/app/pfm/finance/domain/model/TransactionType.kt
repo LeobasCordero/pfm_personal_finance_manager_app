@@ -4,4 +4,5 @@ enum class TransactionType {
     EXPENSE,
     INCOME,
     TRANSFER,
+    SAVINGS,
 }

@@ -18,6 +18,7 @@ import app.pfm.finance.domain.model.DriveFileMetadata
 import app.pfm.finance.domain.model.DriveFilesResult
 import app.pfm.finance.domain.model.DriveUploadResult
 import app.pfm.finance.domain.model.GoalContribution
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.Transaction
@@ -80,6 +81,25 @@ class DriveBackupDataTest {
             "\"schemaVersion\":$UNSUPPORTED_SCHEMA_VERSION",
         )
         assertNull(serializer.decode(wrongVersionPayload))
+    }
+
+    @Test
+    fun serializerDecodesLegacyBackupWithoutKindPreferredCurrencyOrMultiCurrencyFields() {
+        val encoded = serializer.encode(sampleSnapshot())
+        val legacyPayload = encoded
+            .replace(""","kind":"SAVINGS"""", "")
+            .replace(""","preferredCurrency":"USD"""", "")
+            .replace(""","currency":"USD","convertedAmountMinorUnits":200000,"accountId":1,"transactionId":100""", "")
+
+        val decoded = serializer.decode(legacyPayload)
+        assertNotNull(decoded)
+        assertEquals(GoalKind.GOAL, decoded.savingsGoals.first().kind)
+        assertEquals(CurrencyCode.MXN, decoded.preferences.preferredCurrency)
+        val contribution = decoded.goalContributions.first()
+        assertEquals(CurrencyCode.MXN, contribution.currency)
+        assertNull(contribution.convertedAmount)
+        assertNull(contribution.accountId)
+        assertNull(contribution.transactionId)
     }
 
     @Test
@@ -275,8 +295,12 @@ class DriveBackupDataTest {
                 id = 200L,
                 goalId = 20L,
                 date = LocalDate(2026, 12, 1),
-                amount = BigDecimal("2500.00"),
+                amount = BigDecimal("100.00"),
                 note = "Aporte mensual",
+                currency = CurrencyCode.USD,
+                convertedAmount = BigDecimal("2000.00"),
+                accountId = 1L,
+                transactionId = 100L,
             ),
         ),
         transactionTemplates = sampleTemplates(),
@@ -293,6 +317,7 @@ class DriveBackupDataTest {
             targetDate = LocalDate(2027, 6, 30),
             isActive = true,
             createdAt = Instant.parse("2026-01-10T10:00:00Z"),
+            kind = GoalKind.SAVINGS,
         ),
     )
 
@@ -360,6 +385,7 @@ class DriveBackupDataTest {
         backupHour = 23,
         backupMinute = 15,
         lockOnResumeEnabled = true,
+        preferredCurrency = CurrencyCode.USD,
     )
 
     companion object {

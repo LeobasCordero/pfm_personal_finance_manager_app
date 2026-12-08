@@ -135,9 +135,8 @@ internal fun ReportCategoriesSection(categories: List<CategorySpending>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            val mxnLabel = stringResource(R.string.currency_mxn)
             categories.forEach { category ->
-                ReportCategoryRow(category = category, mxnLabel = mxnLabel)
+                ReportCategoryRow(category = category)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
@@ -145,10 +144,7 @@ internal fun ReportCategoriesSection(categories: List<CategorySpending>) {
 }
 
 @Composable
-private fun ReportCategoryRow(
-    category: CategorySpending,
-    mxnLabel: String,
-) {
+private fun ReportCategoryRow(category: CategorySpending) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,11 +154,11 @@ private fun ReportCategoryRow(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = "$mxnLabel ${category.amountMxn.toPlainString()} (" +
-                stringResource(R.string.strategies_category_share, category.sharePercent) + ")",
+        FormattedAmountText(
+            currency = CurrencyCode.MXN,
+            amount = category.amountMxn,
+            suffixText = "(${stringResource(R.string.strategies_category_share, category.sharePercent)})",
             style = LedgerType.amount.copy(
-                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                 lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
             ),
@@ -233,4 +229,5 @@ private fun TransactionType.labelRes(): Int = when (this) {
     TransactionType.INCOME -> R.string.transaction_type_income
     TransactionType.EXPENSE -> R.string.transaction_type_expense
     TransactionType.TRANSFER -> R.string.transaction_type_transfer
+    TransactionType.SAVINGS -> R.string.transaction_type_savings
 }

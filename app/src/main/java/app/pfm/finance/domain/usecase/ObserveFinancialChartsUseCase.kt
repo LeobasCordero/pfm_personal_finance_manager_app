@@ -8,8 +8,11 @@ import app.pfm.finance.domain.model.BalanceVsDebtPoint
 import app.pfm.finance.domain.model.Category
 import app.pfm.finance.domain.model.CategoryExpensePoint
 import app.pfm.finance.domain.model.ChartRange
+import app.pfm.finance.domain.model.DailyCashFlowPoint
 import app.pfm.finance.domain.model.FinancialChartsData
+import app.pfm.finance.domain.model.FinancialProjection
 import app.pfm.finance.domain.model.MonthlyCashFlowPoint
+import app.pfm.finance.domain.model.ProjectionMonthPoint
 import app.pfm.finance.domain.model.Transaction
 import app.pfm.finance.domain.model.TransactionFilter
 import app.pfm.finance.domain.model.TransactionType
@@ -50,15 +53,19 @@ class ObserveFinancialChartsUseCase @Inject constructor(
         return combine(
             accountRepository.observeAllAccounts(),
             transactionRepository.observeFiltered(filter),
+            transactionRepository.observeFiltered(TransactionFilter()),
             categoryRepository.observeActiveCategories(),
             preferencesRepository.observePreferences(),
-        ) { allAccounts, transactions, categories, preferences ->
+        ) { allAccounts, transactions, historicalTransactions, categories, preferences ->
             buildChartsData(
                 range = range,
                 referenceMonth = referenceMonth,
+                referenceMonthStart = referenceMonthStart,
+                daysInReferenceMonth = rangeEndDate.dayOfMonth,
                 months = months,
                 allAccounts = allAccounts,
                 transactions = transactions,
+                historicalTransactions = historicalTransactions,
                 categories = categories,
                 preferences = preferences,
             )
@@ -77,9 +84,12 @@ class ObserveFinancialChartsUseCase @Inject constructor(
     private fun buildChartsData(
         range: ChartRange,
         referenceMonth: YearMonthKey,
+        referenceMonthStart: LocalDate,
+        daysInReferenceMonth: Int,
         months: List<YearMonthKey>,
         allAccounts: List<Account>,
         transactions: List<Transaction>,
+        historicalTransactions: List<Transaction>,
         categories: List<Category>,
         preferences: AppPreferences,
     ): FinancialChartsData {
@@ -105,10 +115,29 @@ class ObserveFinancialChartsUseCase @Inject constructor(
             )
         }
 
+        val dailyCashFlow = if (range == ChartRange.SINGLE_MONTH) {
+            buildDailyCashFlow(
+                referenceMonth = referenceMonth,
+                daysInMonth = daysInReferenceMonth,
+                transactions = transactions,
+                accountsById = accountsById,
+                preferences = preferences,
+            )
+        } else {
+            emptyList()
+        }
+
         val topExpenseCategories = buildCategoryExpenses(
             expensesByCategory = aggregation.expensesByCategory,
             categoryNames = categoryNames,
             totalExpenseMxn = aggregation.totalExpenseMxn.setScale(MXN_SCALE, RoundingMode.HALF_UP),
+        )
+
+        val projection = computeProjection(
+            referenceMonthStart = referenceMonthStart,
+            historicalTransactions = historicalTransactions,
+            accountsById = accountsById,
+            preferences = preferences,
         )
 
         val hasCashFlowData = monthlyCashFlow.any { point ->
@@ -126,8 +155,143 @@ class ObserveFinancialChartsUseCase @Inject constructor(
             hasCashFlowData = hasCashFlowData,
             hasBalanceOrDebtData = hasBalanceOrDebtData,
             hasData = hasCashFlowData || hasBalanceOrDebtData,
+            dailyCashFlow = dailyCashFlow,
+            projection = projection,
         )
     }
+
+    private fun buildDailyCashFlow(
+        referenceMonth: YearMonthKey,
+        daysInMonth: Int,
+        transactions: List<Transaction>,
+        accountsById: Map<Long, Account>,
+        preferences: AppPreferences,
+    ): List<DailyCashFlowPoint> {
+        val incomeByDay = mutableMapOf<Int, BigDecimal>()
+        val expenseByDay = mutableMapOf<Int, BigDecimal>()
+
+        for (transaction in transactions) {
+            if (
+                transaction.date.year != referenceMonth.year ||
+                transaction.date.monthNumber != referenceMonth.month
+            ) {
+                continue
+            }
+            val currency = accountsById[transaction.accountId]?.currency ?: CurrencyCode.MXN
+            val amountMxn = convertToMxn(transaction.amount, currency, preferences)
+            val day = transaction.date.dayOfMonth
+            when (transaction.type) {
+                TransactionType.INCOME -> {
+                    if (transaction.isOperatingIncome) {
+                        incomeByDay[day] = (incomeByDay[day] ?: ZERO_MXN).add(amountMxn)
+                    }
+                }
+
+                TransactionType.EXPENSE -> {
+                    expenseByDay[day] = (expenseByDay[day] ?: ZERO_MXN).add(amountMxn)
+                }
+
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> Unit
+            }
+        }
+
+        return (1..daysInMonth).map { day ->
+            DailyCashFlowPoint(
+                dayOfMonth = day,
+                incomeMxn = (incomeByDay[day] ?: ZERO_MXN).setScale(MXN_SCALE, RoundingMode.HALF_UP),
+                expenseMxn = (expenseByDay[day] ?: ZERO_MXN).setScale(MXN_SCALE, RoundingMode.HALF_UP),
+            )
+        }
+    }
+
+    private fun computeProjection(
+        referenceMonthStart: LocalDate,
+        historicalTransactions: List<Transaction>,
+        accountsById: Map<Long, Account>,
+        preferences: AppPreferences,
+    ): FinancialProjection {
+        val activeMonths = mutableSetOf<YearMonthKey>()
+        var totalIncome = ZERO_MXN
+        var totalExpense = ZERO_MXN
+
+        for (transaction in historicalTransactions) {
+            val currency = accountsById[transaction.accountId]?.currency ?: CurrencyCode.MXN
+            val amountMxn = convertToMxn(transaction.amount, currency, preferences)
+            val monthKey = YearMonthKey(transaction.date.year, transaction.date.monthNumber)
+            when (transaction.type) {
+                TransactionType.INCOME -> {
+                    if (transaction.isOperatingIncome) {
+                        totalIncome = totalIncome.add(amountMxn)
+                        activeMonths += monthKey
+                    }
+                }
+
+                TransactionType.EXPENSE -> {
+                    totalExpense = totalExpense.add(amountMxn)
+                    activeMonths += monthKey
+                }
+
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> Unit
+            }
+        }
+
+        val recordedMonths = activeMonths.size
+        if (recordedMonths < REQUIRED_PROJECTION_MONTHS) {
+            return buildLockedProjection(recordedMonths)
+        }
+
+        val divisor = BigDecimal(recordedMonths)
+        val avgIncome = totalIncome.divide(divisor, MXN_SCALE, RoundingMode.HALF_UP)
+        val avgExpense = totalExpense.divide(divisor, MXN_SCALE, RoundingMode.HALF_UP)
+        val avgNet = avgIncome.subtract(avgExpense).setScale(MXN_SCALE, RoundingMode.HALF_UP)
+        val projected3 = avgNet.multiply(BigDecimal(PROJECTION_THREE_MONTHS))
+            .setScale(MXN_SCALE, RoundingMode.HALF_UP)
+        val projected6 = avgNet.multiply(BigDecimal(PROJECTION_SIX_MONTHS))
+            .setScale(MXN_SCALE, RoundingMode.HALF_UP)
+
+        return FinancialProjection(
+            recordedMonths = recordedMonths,
+            requiredMonths = REQUIRED_PROJECTION_MONTHS,
+            isUnlocked = true,
+            avgMonthlyIncomeMxn = avgIncome,
+            avgMonthlyExpenseMxn = avgExpense,
+            avgMonthlyNetMxn = avgNet,
+            projected3MonthsNetMxn = projected3,
+            projected6MonthsNetMxn = projected6,
+            projectedPoints = buildProjectionPoints(referenceMonthStart, avgNet),
+        )
+    }
+
+    private fun buildLockedProjection(recordedMonths: Int): FinancialProjection =
+        FinancialProjection(
+            recordedMonths = recordedMonths,
+            requiredMonths = REQUIRED_PROJECTION_MONTHS,
+            isUnlocked = false,
+            avgMonthlyIncomeMxn = ZERO_MXN,
+            avgMonthlyExpenseMxn = ZERO_MXN,
+            avgMonthlyNetMxn = ZERO_MXN,
+            projected3MonthsNetMxn = ZERO_MXN,
+            projected6MonthsNetMxn = ZERO_MXN,
+            projectedPoints = emptyList(),
+        )
+
+    private fun buildProjectionPoints(
+        referenceMonthStart: LocalDate,
+        avgNet: BigDecimal,
+    ): List<ProjectionMonthPoint> =
+        (1..PROJECTION_SIX_MONTHS).map { offset ->
+            val futureDate = referenceMonthStart.plus(offset, DateTimeUnit.MONTH)
+            ProjectionMonthPoint(
+                month = YearMonthKey(year = futureDate.year, month = futureDate.monthNumber),
+                projectedCumulativeNetMxn = avgNet
+                    .multiply(BigDecimal(offset))
+                    .setScale(MXN_SCALE, RoundingMode.HALF_UP),
+            )
+        }
 
     private fun computeBalanceVsDebt(
         activeAccounts: List<Account>,
@@ -200,7 +364,9 @@ class ObserveFinancialChartsUseCase @Inject constructor(
                     expensesByCategory[transaction.categoryId] = previousCategory.add(amountMxn)
                 }
 
-                TransactionType.TRANSFER -> Unit
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> Unit
             }
         }
 
@@ -248,6 +414,9 @@ class ObserveFinancialChartsUseCase @Inject constructor(
 
     private companion object {
         const val PERCENTAGE_SCALE = 1
+        const val REQUIRED_PROJECTION_MONTHS = 3
+        const val PROJECTION_THREE_MONTHS = 3
+        const val PROJECTION_SIX_MONTHS = 6
         val MXN_SCALE: Int = CurrencyCode.MXN.minorUnitScale
         val ZERO_MXN: BigDecimal = BigDecimal.ZERO.setScale(MXN_SCALE, RoundingMode.HALF_UP)
         val ZERO_PERCENT: BigDecimal = BigDecimal.ZERO.setScale(PERCENTAGE_SCALE, RoundingMode.HALF_UP)

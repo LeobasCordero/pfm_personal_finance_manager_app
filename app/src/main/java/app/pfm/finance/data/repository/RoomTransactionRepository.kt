@@ -41,7 +41,9 @@ class RoomTransactionRepository @Inject constructor(
             accountDao.upsert(updatedTarget.toEntity())
         }
         if (goalContribution != null && goalCurrency != null) {
-            savingsGoalDao.insertContribution(goalContribution.toEntity(goalCurrency))
+            savingsGoalDao.insertContribution(
+                goalContribution.copy(transactionId = insertedId).toEntity(goalCurrency),
+            )
         }
         insertedId
     }

@@ -34,7 +34,7 @@ internal fun TransactionListSection(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accountsById = state.accounts.associateBy { it.id }
+    val accountsById = state.allAccounts.ifEmpty { state.accounts }.associateBy { it.id }
     val categoriesById = state.categories.associateBy { it.id }
 
     Column(
@@ -214,6 +214,7 @@ private fun TransactionRow(
     val kindLabel = stringResource(transaction.kind.labelRes())
     val currency = sourceAccount?.currency ?: CurrencyCode.MXN
     val conceptTitle = transaction.concept.ifBlank { stringResource(R.string.entry_no_concept) }
+    val accountLabel = stringResource(R.string.entry_account_label)
     val accountSummary = buildAccountSummary(sourceAccount, targetAccount)
     val metadataLine = listOf(transaction.date.toString(), typeLabel, kindLabel, categoryName)
         .filter { it.isNotBlank() }
@@ -232,7 +233,7 @@ private fun TransactionRow(
         )
         if (accountSummary.isNotBlank()) {
             Text(
-                text = accountSummary,
+                text = "$accountLabel: $accountSummary",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -245,8 +246,14 @@ private fun TransactionRow(
     }
 }
 
-private fun buildAccountSummary(source: Account?, target: Account?): String = when {
-    source != null && target != null -> "${source.alias} -> ${target.alias}"
-    source != null -> source.alias
-    else -> ""
+private fun buildAccountSummary(source: Account?, target: Account?): String {
+    val sourceLabel = source?.displayLabel().orEmpty()
+    val targetLabel = target?.displayLabel().orEmpty()
+    return when {
+        sourceLabel.isNotBlank() && targetLabel.isNotBlank() -> "$sourceLabel → $targetLabel"
+        sourceLabel.isNotBlank() -> sourceLabel
+        else -> ""
+    }
 }
+
+private fun Account.displayLabel(): String = alias.ifBlank { name }

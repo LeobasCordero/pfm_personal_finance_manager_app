@@ -12,13 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -32,16 +30,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
 import app.pfm.finance.R
-import app.pfm.finance.core.util.CaptureValidator
 import app.pfm.finance.core.util.CurrencyCode
+import app.pfm.finance.presentation.components.AmountField
 import app.pfm.finance.presentation.components.ErrorAlertDialog
+import app.pfm.finance.presentation.components.LedgerSelectField
 import app.pfm.finance.presentation.components.SuccessToastEffect
+import app.pfm.finance.presentation.components.currencyLabelRes
 import app.pfm.finance.presentation.components.domainErrorText
 import app.pfm.finance.presentation.theme.LedgerPalette
 import app.pfm.finance.presentation.theme.LedgerSpacing
-import app.pfm.finance.presentation.theme.LedgerType
 import app.pfm.finance.presentation.theme.ThemeMode
 
 @Composable
@@ -147,6 +145,7 @@ private fun OptionsTabContent(
             }
             FinancialPreferencesSection(
                 state = state,
+                onPreferredCurrencyChange = actions.onPreferredCurrencyChange,
                 onMonthlyIncomeChange = actions.onMonthlyIncomeChange,
                 onUsdExchangeRateChange = actions.onUsdExchangeRateChange,
                 onSavePreferences = actions.onSavePreferences,
@@ -162,23 +161,36 @@ private fun OptionsTabContent(
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun FinancialPreferencesSection(
     state: OptionsUiState,
+    onPreferredCurrencyChange: (CurrencyCode) -> Unit,
     onMonthlyIncomeChange: (String) -> Unit,
     onUsdExchangeRateChange: (String) -> Unit,
     onSavePreferences: () -> Unit,
     onRefreshExchangeRates: () -> Unit,
 ) {
-    DecimalPreferenceField(
-        value = state.monthlyIncome,
-        label = stringResource(R.string.options_monthly_income),
-        onValueChange = onMonthlyIncomeChange,
+    LedgerSelectField(
+        label = stringResource(R.string.options_preferred_currency),
+        options = CurrencyCode.entries,
+        selectedLabel = stringResource(state.preferredCurrency.currencyLabelRes()),
+        optionLabel = { stringResource(it.currencyLabelRes()) },
+        onSelect = onPreferredCurrencyChange,
     )
-    DecimalPreferenceField(
-        value = state.usdExchangeRate,
+    AmountField(
+        amount = state.monthlyIncome,
+        currency = CurrencyCode.MXN,
+        issue = null,
+        onAmountChange = onMonthlyIncomeChange,
+        label = stringResource(R.string.options_monthly_income),
+    )
+    AmountField(
+        amount = state.usdExchangeRate,
+        currency = CurrencyCode.MXN,
+        issue = null,
+        onAmountChange = onUsdExchangeRateChange,
         label = stringResource(R.string.options_usd_exchange_rate),
-        onValueChange = onUsdExchangeRateChange,
     )
     ExchangeRatesRefreshBlock(
         state = state,
@@ -263,33 +275,6 @@ private fun ExchangeRatesRefreshBlock(
             color = MaterialTheme.colorScheme.primary,
         )
     }
-}
-
-@Composable
-private fun DecimalPreferenceField(
-    value: String,
-    label: String,
-    onValueChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { proposed ->
-            val sanitized = CaptureValidator.sanitizeAmountInput(proposed, CurrencyCode.MXN)
-            if (sanitized != null) {
-                onValueChange(sanitized)
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        prefix = { Text(stringResource(R.string.currency_mxn)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        textStyle = LedgerType.amount.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-        ),
-    )
 }
 
 @Composable

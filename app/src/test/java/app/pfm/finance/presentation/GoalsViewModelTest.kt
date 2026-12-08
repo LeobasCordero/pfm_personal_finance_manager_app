@@ -6,7 +6,10 @@ import app.pfm.finance.domain.FakeCategoryRepository
 import app.pfm.finance.domain.FakePreferencesRepository
 import app.pfm.finance.domain.FakeSavingsGoalRepository
 import app.pfm.finance.domain.FakeTransactionRepository
+import app.pfm.finance.domain.model.Account
+import app.pfm.finance.domain.model.AccountType
 import app.pfm.finance.domain.model.DomainError
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.usecase.DeactivateSavingsGoalUseCase
 import app.pfm.finance.domain.usecase.GenerateSavingsSuggestionsUseCase
 import app.pfm.finance.domain.usecase.ObserveSavingsGoalsUseCase
@@ -144,12 +147,71 @@ class GoalsViewModelTest : MainDispatcherRule() {
         assertTrue(env.viewModel.state.value.goals.isEmpty())
     }
 
+    @Test
+    fun creatingSavingsWithoutTargetAmountOrDateSucceedsAndPopulatesSavingsItems() = runTest(dispatcher) {
+        val env = createEnvironment()
+        advanceUntilIdle()
+
+        env.viewModel.onKindChange(GoalKind.SAVINGS)
+        env.viewModel.onNameChange("Ahorro libre")
+        env.viewModel.onCurrencyChange(CurrencyCode.USD)
+        env.viewModel.onSaveGoal()
+        advanceUntilIdle()
+
+        val state = env.viewModel.state.value
+        assertEquals(GoalsFeedback.GoalSaved, state.feedback)
+        assertTrue(state.goalItems.isEmpty())
+        assertEquals(1, state.savingsItems.size)
+        val saved = state.savingsItems.single().goal
+        assertEquals(GoalKind.SAVINGS, saved.kind)
+        assertEquals(BigDecimal.ZERO, saved.targetAmount)
+        assertEquals(null, saved.targetDate)
+    }
+
+    @Test
+    fun contributionSupportsCurrencySelectionAccountOriginAndPreferredPreview() = runTest(dispatcher) {
+        val env = createEnvironment()
+        val accountId = env.accountRepository.save(
+            Account(
+                name = "Banco Principal",
+                alias = "Nomina",
+                type = AccountType.DEBIT,
+                currency = CurrencyCode.MXN,
+                currentBalance = BigDecimal("10000.00"),
+            ),
+        )
+        advanceUntilIdle()
+
+        env.viewModel.onNameChange("Viaje Japon")
+        env.viewModel.onTargetAmountChange("15000.00")
+        env.viewModel.onSaveGoal()
+        advanceUntilIdle()
+
+        val goalId = env.viewModel.state.value.goals.single().goal.id
+        env.viewModel.onStartContribution(goalId)
+        assertEquals(accountId, env.viewModel.state.value.contributionAccountId)
+
+        env.viewModel.onContributionCurrencyChange(CurrencyCode.USD)
+        env.viewModel.onContributionAmountChange("100.00")
+        assertEquals(BigDecimal("2000.00"), env.viewModel.state.value.contributionPreferredPreview)
+
+        env.viewModel.onSaveContribution()
+        advanceUntilIdle()
+
+        val state = env.viewModel.state.value
+        assertEquals(GoalsFeedback.ContributionRecorded, state.feedback)
+        val recorded = state.goals.single().contributions.single()
+        assertEquals(CurrencyCode.USD, recorded.currency)
+        assertEquals(accountId, recorded.accountId)
+        assertEquals(BigDecimal("100.00"), recorded.amount)
+    }
+
     private fun createEnvironment(): TestEnv {
         val accountRepository = FakeAccountRepository()
         val categoryRepository = FakeCategoryRepository()
-        val transactionRepository = FakeTransactionRepository(accountRepository)
-        val preferencesRepository = FakePreferencesRepository()
         val goalRepository = FakeSavingsGoalRepository()
+        val transactionRepository = FakeTransactionRepository(accountRepository, goalRepository)
+        val preferencesRepository = FakePreferencesRepository()
         val savingsSuggestions = GenerateSavingsSuggestionsUseCase(
             accountRepository = accountRepository,
             categoryRepository = categoryRepository,
@@ -161,13 +223,23 @@ class GoalsViewModelTest : MainDispatcherRule() {
             generateSavingsSuggestionsUseCase = savingsSuggestions,
             preferencesRepository = preferencesRepository,
         )
+        val recordContribution = RecordGoalContributionUseCase(
+            savingsGoalRepository = goalRepository,
+            accountRepository = accountRepository,
+            categoryRepository = categoryRepository,
+            transactionRepository = transactionRepository,
+            preferencesRepository = preferencesRepository,
+        )
         val viewModel = GoalsViewModel(
             observeSavingsGoalsUseCase = observeGoals,
             saveSavingsGoalUseCase = SaveSavingsGoalUseCase(goalRepository),
             deactivateSavingsGoalUseCase = DeactivateSavingsGoalUseCase(goalRepository),
-            recordGoalContributionUseCase = RecordGoalContributionUseCase(goalRepository),
+            recordGoalContributionUseCase = recordContribution,
+            accountRepository = accountRepository,
+            preferencesRepository = preferencesRepository,
         )
         return TestEnv(
+            accountRepository = accountRepository,
             goalRepository = goalRepository,
             preferencesRepository = preferencesRepository,
             viewModel = viewModel,
@@ -175,6 +247,7 @@ class GoalsViewModelTest : MainDispatcherRule() {
     }
 
     private data class TestEnv(
+        val accountRepository: FakeAccountRepository,
         val goalRepository: FakeSavingsGoalRepository,
         val preferencesRepository: FakePreferencesRepository,
         val viewModel: GoalsViewModel,

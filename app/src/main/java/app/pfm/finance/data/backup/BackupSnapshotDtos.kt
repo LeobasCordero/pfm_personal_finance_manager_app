@@ -74,6 +74,7 @@ internal data class SavingsGoalBackupDto(
     val reminderDayOfMonth: Int? = null,
     val reminderHour: Int? = null,
     val reminderMinute: Int? = null,
+    val kind: String = "GOAL",
 )
 
 @Serializable
@@ -83,6 +84,10 @@ internal data class GoalContributionBackupDto(
     val date: String,
     val amount: String,
     val note: String,
+    val currency: String = "MXN",
+    val convertedAmountMinorUnits: Long? = null,
+    val accountId: Long? = null,
+    val transactionId: Long? = null,
 )
 
 @Serializable
@@ -124,4 +129,5 @@ internal data class AppPreferencesBackupDto(
     val backupHour: Int,
     val backupMinute: Int,
     val lockOnResumeEnabled: Boolean,
+    val preferredCurrency: String = "MXN",
 )

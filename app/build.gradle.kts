@@ -1,3 +1,7 @@
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -117,4 +121,67 @@ ksp {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+}
+
+fun resolveMainVersionName(repoRoot: File): String? {
+    val versionRegex = Regex("""versionName\s*=\s*"([^"]+)"""")
+    for (ref in listOf("main", "origin/main")) {
+        try {
+            val process = ProcessBuilder("git", "show", "$ref:app/build.gradle.kts")
+                .directory(repoRoot)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            if (process.waitFor() == 0) {
+                val match = versionRegex.find(output)
+                if (match != null) return match.groupValues[1]
+            }
+        } catch (_: Exception) {
+            // Fallback seguro si git no está disponible o el ref no existe.
+        }
+    }
+    return null
+}
+
+fun buildPfmApkName(currentVersionName: String, repoRoot: File): String {
+    val mainVersionName = resolveMainVersionName(repoRoot)
+    val versionChanged = mainVersionName != null && mainVersionName != currentVersionName
+    return if (versionChanged) {
+        "pfm_ver$currentVersionName.apk"
+    } else {
+        val dateStamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+        "pfm_ver${currentVersionName}_$dateStamp.apk"
+    }
+}
+
+val currentVersionName = android.defaultConfig.versionName ?: "0.1.0"
+val repoRootDir = rootDir
+
+tasks.matching { it.name == "assembleDebug" || it.name == "assembleRelease" }.configureEach {
+    val variantName = name.removePrefix("assemble").replaceFirstChar { it.lowercase() }
+    val apkOutputDir = layout.buildDirectory.dir("outputs/apk/$variantName")
+    val targetApkName = buildPfmApkName(currentVersionName, repoRootDir)
+    doLast {
+        val dir = apkOutputDir.get().asFile
+        if (!dir.exists()) return@doLast
+        val apkFiles = dir.listFiles { file ->
+            file.isFile && file.extension.equals("apk", ignoreCase = true)
+        }?.toList().orEmpty()
+        if (apkFiles.isEmpty()) return@doLast
+
+        val preferredNames = listOf("app-$variantName.apk", "app-$variantName-unsigned.apk")
+        val sourceApk = preferredNames
+            .firstNotNullOfOrNull { preferred -> apkFiles.firstOrNull { it.name == preferred } }
+            ?: apkFiles.maxByOrNull { it.lastModified() }
+            ?: return@doLast
+
+        val targetApk = File(dir, targetApkName)
+        if (sourceApk.canonicalFile != targetApk.canonicalFile) {
+            sourceApk.copyTo(targetApk, overwrite = true)
+        }
+        apkFiles
+            .filter { it.canonicalFile != targetApk.canonicalFile }
+            .forEach { it.delete() }
+        logger.lifecycle("PFM APK generado: ${targetApk.absolutePath}")
+    }
 }

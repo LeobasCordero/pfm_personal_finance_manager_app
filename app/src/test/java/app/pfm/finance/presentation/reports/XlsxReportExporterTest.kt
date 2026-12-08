@@ -140,5 +140,6 @@ class XlsxReportExporterTest {
         incomeTypeLabel = "Income",
         expenseTypeLabel = "Expense",
         transferTypeLabel = "Transfer",
+        savingsTypeLabel = "Savings",
     )
 }

@@ -33,4 +33,6 @@ data class SavingsGoalEntity(
     val reminderHour: Int? = null,
     @ColumnInfo(name = "reminder_minute")
     val reminderMinute: Int? = null,
+    @ColumnInfo(name = "kind", defaultValue = "GOAL")
+    val kind: String = "GOAL",
 )

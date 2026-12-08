@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions")
+
 package app.pfm.finance.presentation.charts
 
 import androidx.compose.foundation.BorderStroke
@@ -24,10 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
+import app.pfm.finance.core.util.CurrencyCode
 import app.pfm.finance.domain.model.BalanceVsDebtPoint
 import app.pfm.finance.domain.model.CategoryExpensePoint
+import app.pfm.finance.domain.model.DailyCashFlowPoint
 import app.pfm.finance.domain.model.MonthlyCashFlowPoint
 import app.pfm.finance.domain.model.YearMonthKey
+import app.pfm.finance.presentation.components.FormattedAmountText
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import app.pfm.finance.presentation.theme.LedgerType
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -80,20 +85,7 @@ internal fun MonthlyCashFlowCard(
                     labels.getOrElse(value.toInt()) { " " }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LegendItem(
-                    label = stringResource(R.string.charts_legend_income),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                LegendItem(
-                    label = stringResource(R.string.charts_legend_expense),
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
+            CashFlowLegendRow()
             ProvideVicoTheme(rememberM3VicoTheme()) {
                 CartesianChartHost(
                     chart = rememberCartesianChart(
@@ -108,6 +100,75 @@ internal fun MonthlyCashFlowCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun DailyCashFlowCard(
+    points: List<DailyCashFlowPoint>,
+    hasCashFlowData: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    ChartSectionCard(
+        title = stringResource(R.string.charts_daily_cash_flow_title),
+        subtitle = stringResource(R.string.charts_daily_cash_flow_note),
+        modifier = modifier,
+    ) {
+        if (!hasCashFlowData || points.isEmpty()) {
+            ChartEmptyNotice(text = stringResource(R.string.charts_cash_flow_empty))
+        } else {
+            val modelProducer = remember { CartesianChartModelProducer() }
+            LaunchedEffect(points) {
+                val incomes = points.map { it.incomeMxn.toDouble() }
+                val expenses = points.map { it.expenseMxn.toDouble() }
+                if (incomes.isNotEmpty() && expenses.isNotEmpty()) {
+                    modelProducer.runTransaction {
+                        columnSeries {
+                            series(incomes)
+                            series(expenses)
+                        }
+                    }
+                }
+            }
+            val labels = remember(points) { points.map { it.dayOfMonth.toString() } }
+            val bottomFormatter = remember(labels) {
+                CartesianValueFormatter { _, value, _ ->
+                    labels.getOrElse(value.toInt()) { " " }
+                }
+            }
+            CashFlowLegendRow()
+            ProvideVicoTheme(rememberM3VicoTheme()) {
+                CartesianChartHost(
+                    chart = rememberCartesianChart(
+                        rememberColumnCartesianLayer(),
+                        startAxis = VerticalAxis.rememberStart(),
+                        bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
+                    ),
+                    modelProducer = modelProducer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(CHART_HEIGHT_DP.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashFlowLegendRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LegendItem(
+            label = stringResource(R.string.charts_legend_income),
+            color = MaterialTheme.colorScheme.primary,
+        )
+        LegendItem(
+            label = stringResource(R.string.charts_legend_expense),
+            color = MaterialTheme.colorScheme.secondary,
+        )
     }
 }
 
@@ -236,11 +297,10 @@ private fun CategoryExpensesList(
     topCategories: List<CategoryExpensePoint>,
     uncategorizedLabel: String,
 ) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     topCategories.forEachIndexed { index, point ->
         CategoryBreakdownRow(
             categoryName = point.categoryName.ifBlank { uncategorizedLabel },
-            amountText = "$mxnLabel ${point.amountMxn.toPlainString()}",
+            amount = point.amountMxn,
             percentageText = stringResource(
                 R.string.charts_category_percentage,
                 point.percentage.toPlainString(),
@@ -253,7 +313,7 @@ private fun CategoryExpensesList(
 }
 
 @Composable
-private fun ChartSectionCard(
+internal fun ChartSectionCard(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -287,7 +347,7 @@ private fun ChartSectionCard(
 }
 
 @Composable
-private fun ChartEmptyNotice(text: String) {
+internal fun ChartEmptyNotice(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
@@ -318,11 +378,11 @@ private fun LegendItem(
 }
 
 @Composable
-private fun BalanceMetricRow(
+internal fun BalanceMetricRow(
     label: String,
     amount: BigDecimal,
+    amountColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val mxnLabel = stringResource(R.string.currency_mxn)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -333,10 +393,11 @@ private fun BalanceMetricRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "$mxnLabel ${amount.toPlainString()}",
+        FormattedAmountText(
+            currency = CurrencyCode.MXN,
+            amount = amount,
+            color = amountColor,
             style = LedgerType.amount.copy(
-                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                 lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
             ),
@@ -347,7 +408,7 @@ private fun BalanceMetricRow(
 @Composable
 private fun CategoryBreakdownRow(
     categoryName: String,
-    amountText: String,
+    amount: BigDecimal,
     percentageText: String,
 ) {
     Row(
@@ -368,10 +429,10 @@ private fun CategoryBreakdownRow(
             horizontalArrangement = Arrangement.spacedBy(LedgerSpacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = amountText,
+            FormattedAmountText(
+                currency = CurrencyCode.MXN,
+                amount = amount,
                 style = LedgerType.amount.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                     lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
                 ),
@@ -385,7 +446,7 @@ private fun CategoryBreakdownRow(
     }
 }
 
-private fun YearMonthKey.formatShortLabel(): String {
+internal fun YearMonthKey.formatShortLabel(): String {
     val monthPadded = month.toString().padStart(2, '0')
     val shortYear = (year % 100).toString().padStart(2, '0')
     return "$monthPadded/$shortYear"

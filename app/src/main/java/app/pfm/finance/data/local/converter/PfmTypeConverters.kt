@@ -3,6 +3,7 @@ package app.pfm.finance.data.local.converter
 import androidx.room.TypeConverter
 import app.pfm.finance.domain.model.TemplateFrequency
 import app.pfm.finance.domain.model.TransactionKind
+import app.pfm.finance.domain.model.TransactionType
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
@@ -33,5 +34,13 @@ class PfmTypeConverters {
     @TypeConverter
     fun toTemplateFrequency(value: String?): TemplateFrequency? = value?.let { raw ->
         runCatching { TemplateFrequency.valueOf(raw) }.getOrDefault(TemplateFrequency.ONE_TIME)
+    }
+
+    @TypeConverter
+    fun fromTransactionType(value: TransactionType?): String? = value?.name
+
+    @TypeConverter
+    fun toTransactionType(value: String?): TransactionType? = value?.let { raw ->
+        runCatching { TransactionType.valueOf(raw) }.getOrDefault(TransactionType.EXPENSE)
     }
 }

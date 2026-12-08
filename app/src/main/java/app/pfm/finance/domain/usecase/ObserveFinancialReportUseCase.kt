@@ -15,46 +15,89 @@ import app.pfm.finance.domain.model.TransactionType
 import app.pfm.finance.domain.repository.AccountRepository
 import app.pfm.finance.domain.repository.CategoryRepository
 import app.pfm.finance.domain.repository.PreferencesRepository
+import app.pfm.finance.domain.repository.SavingsGoalRepository
 import app.pfm.finance.domain.repository.TransactionRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
-class ObserveFinancialReportUseCase @Inject constructor(
+class ObserveFinancialReportUseCase private constructor(
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
     private val preferencesRepository: PreferencesRepository,
+    private val savingsGoalRepository: SavingsGoalRepository?,
+    private val generateMonthlyHealthTipsUseCase: GenerateMonthlyHealthTipsUseCase,
+    @Suppress("UnusedPrivateProperty") marker: Unit,
 ) {
+    @Inject
+    constructor(
+        accountRepository: AccountRepository,
+        categoryRepository: CategoryRepository,
+        transactionRepository: TransactionRepository,
+        preferencesRepository: PreferencesRepository,
+        savingsGoalRepository: SavingsGoalRepository,
+        generateMonthlyHealthTipsUseCase: GenerateMonthlyHealthTipsUseCase,
+    ) : this(
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        transactionRepository = transactionRepository,
+        preferencesRepository = preferencesRepository,
+        savingsGoalRepository = savingsGoalRepository,
+        generateMonthlyHealthTipsUseCase = generateMonthlyHealthTipsUseCase,
+        marker = Unit,
+    )
+
+    internal constructor(
+        accountRepository: AccountRepository,
+        categoryRepository: CategoryRepository,
+        transactionRepository: TransactionRepository,
+        preferencesRepository: PreferencesRepository,
+    ) : this(
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        transactionRepository = transactionRepository,
+        preferencesRepository = preferencesRepository,
+        savingsGoalRepository = null,
+        generateMonthlyHealthTipsUseCase = GenerateMonthlyHealthTipsUseCase(),
+        marker = Unit,
+    )
+
     operator fun invoke(period: ReportPeriod): Flow<FinancialReport> {
         val filter = TransactionFilter(
             startDate = period.startDate(),
             endDate = period.endDate(),
         )
+        val activeGoalsFlow = savingsGoalRepository?.observeActiveGoals() ?: flowOf(emptyList())
         return combine(
             accountRepository.observeAllAccounts(),
             categoryRepository.observeActiveCategories(),
             transactionRepository.observeFiltered(filter),
             preferencesRepository.observePreferences(),
-        ) { allAccounts, categories, transactions, preferences ->
+            activeGoalsFlow,
+        ) { allAccounts, categories, transactions, preferences, activeGoals ->
             buildReport(
                 period = period,
                 allAccounts = allAccounts,
                 categories = categories,
                 transactions = transactions,
                 preferences = preferences,
+                activeGoalsCount = activeGoals.size,
             )
         }
     }
 
+    @Suppress("LongParameterList")
     private fun buildReport(
         period: ReportPeriod,
         allAccounts: List<Account>,
         categories: List<Category>,
         transactions: List<Transaction>,
         preferences: AppPreferences,
+        activeGoalsCount: Int,
     ): FinancialReport {
         val usdRate = preferences.usdToMxnRate
         val activeAccounts = allAccounts.filter { it.isActive }
@@ -78,6 +121,19 @@ class ObserveFinancialReportUseCase @Inject constructor(
             totalExpensesMxn = scaledExpense,
         )
 
+        val healthTips = if (period is ReportPeriod.Monthly) {
+            generateMonthlyHealthTipsUseCase(
+                totalIncomeMxn = scaledIncome,
+                totalExpenseMxn = scaledExpense,
+                totalLiquidityMxn = totalLiquidity,
+                totalDebtMxn = totalDebt,
+                expenseByCategory = expenseByCategory,
+                activeGoalsCount = activeGoalsCount,
+            )
+        } else {
+            emptyList()
+        }
+
         return FinancialReport(
             period = period,
             totalIncomeMxn = scaledIncome,
@@ -89,6 +145,7 @@ class ObserveFinancialReportUseCase @Inject constructor(
             expenseByCategory = expenseByCategory,
             activeAccounts = activeAccounts,
             movements = aggregation.rows,
+            healthTips = healthTips,
         )
     }
 
@@ -150,7 +207,9 @@ class ObserveFinancialReportUseCase @Inject constructor(
                     expensesByCategory[transaction.categoryId] = previous.add(amountMxn)
                 }
 
-                TransactionType.TRANSFER -> Unit
+                TransactionType.TRANSFER,
+                TransactionType.SAVINGS,
+                -> Unit
             }
 
             rows += ReportMovementRow(

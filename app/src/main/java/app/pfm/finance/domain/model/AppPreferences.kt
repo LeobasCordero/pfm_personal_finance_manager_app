@@ -1,5 +1,6 @@
 package app.pfm.finance.domain.model
 
+import app.pfm.finance.core.util.CurrencyCode
 import java.math.BigDecimal
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -25,6 +26,7 @@ data class AppPreferences(
     val backupHour: Int = DEFAULT_BACKUP_HOUR,
     val backupMinute: Int = DEFAULT_BACKUP_MINUTE,
     val lockOnResumeEnabled: Boolean = false,
+    val preferredCurrency: CurrencyCode = CurrencyCode.MXN,
 ) {
     companion object {
         val DEFAULT_USD_TO_MXN_RATE: BigDecimal = BigDecimal("20.00")

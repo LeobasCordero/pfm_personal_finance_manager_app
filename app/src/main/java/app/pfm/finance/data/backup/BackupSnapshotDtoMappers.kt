@@ -14,29 +14,40 @@ import java.math.BigDecimal
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
-internal fun BackupSnapshot.toDto(): BackupSnapshotDto = BackupSnapshotDto(
-    schemaVersion = schemaVersion,
-    generatedAtEpochMillis = generatedAt.toEpochMilliseconds(),
-    accounts = accounts.map { it.toDto() },
-    categories = categories.map { it.toDto() },
-    transactions = transactions.map { it.toDto() },
-    savingsGoals = savingsGoals.map { it.toDto() },
-    goalContributions = goalContributions.map { it.toDto() },
-    transactionTemplates = transactionTemplates.map { it.toDto() },
-    preferences = preferences.toDto(),
-)
+internal fun BackupSnapshot.toDto(): BackupSnapshotDto {
+    val goalCurrencies = savingsGoals.associate { it.id to it.currency }
+    return BackupSnapshotDto(
+        schemaVersion = schemaVersion,
+        generatedAtEpochMillis = generatedAt.toEpochMilliseconds(),
+        accounts = accounts.map { it.toDto() },
+        categories = categories.map { it.toDto() },
+        transactions = transactions.map { it.toDto() },
+        savingsGoals = savingsGoals.map { it.toDto() },
+        goalContributions = goalContributions.map {
+            it.toDto(goalCurrencies[it.goalId] ?: CurrencyCode.MXN)
+        },
+        transactionTemplates = transactionTemplates.map { it.toDto() },
+        preferences = preferences.toDto(),
+    )
+}
 
-internal fun BackupSnapshotDto.toDomain(): BackupSnapshot = BackupSnapshot(
-    schemaVersion = schemaVersion,
-    generatedAt = Instant.fromEpochMilliseconds(generatedAtEpochMillis),
-    accounts = accounts.map { it.toDomain() },
-    categories = categories.map { it.toDomain() },
-    transactions = transactions.map { it.toDomain() },
-    savingsGoals = savingsGoals.map { it.toDomain() },
-    goalContributions = goalContributions.map { it.toDomain() },
-    transactionTemplates = transactionTemplates.map { it.toDomain() },
-    preferences = preferences.toDomain(),
-)
+internal fun BackupSnapshotDto.toDomain(): BackupSnapshot {
+    val domainGoals = savingsGoals.map { it.toDomain() }
+    val goalCurrencies = domainGoals.associate { it.id to it.currency }
+    return BackupSnapshot(
+        schemaVersion = schemaVersion,
+        generatedAt = Instant.fromEpochMilliseconds(generatedAtEpochMillis),
+        accounts = accounts.map { it.toDomain() },
+        categories = categories.map { it.toDomain() },
+        transactions = transactions.map { it.toDomain() },
+        savingsGoals = domainGoals,
+        goalContributions = goalContributions.map {
+            it.toDomain(goalCurrencies[it.goalId] ?: CurrencyCode.MXN)
+        },
+        transactionTemplates = transactionTemplates.map { it.toDomain() },
+        preferences = preferences.toDomain(),
+    )
+}
 
 internal fun Account.toDto(): AccountBackupDto = AccountBackupDto(
     id = id,

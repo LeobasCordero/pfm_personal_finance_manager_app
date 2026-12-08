@@ -99,6 +99,39 @@ class ChartsViewModelTest : MainDispatcherRule() {
         assertEquals(BigDecimal("7500.00"), twelveMonthData.topExpenseCategories[0].amountMxn)
     }
 
+    @Test
+    fun singleMonthModeEmitsDailyCashFlowAndNavigatesMonths() = runTest(dispatcher) {
+        val env = TestEnv()
+        env.seedSampleData()
+        val viewModel = env.createViewModel(referenceMonth = YearMonthKey(2026, 3))
+
+        viewModel.onSelectRange(ChartRange.SINGLE_MONTH)
+        val marchState = viewModel.uiState.first {
+            !it.isLoading && it.selectedRange == ChartRange.SINGLE_MONTH
+        }
+        val marchData = assertNotNull(marchState.data)
+
+        assertEquals(YearMonthKey(2026, 3), marchState.selectedMonth)
+        assertEquals(31, marchData.dailyCashFlow.size)
+        assertEquals(BigDecimal("15000.00"), marchData.dailyCashFlow[0].incomeMxn)
+        assertEquals(BigDecimal("4000.00"), marchData.dailyCashFlow[4].expenseMxn)
+        assertTrue(assertNotNull(marchData.projection).isUnlocked)
+
+        viewModel.onPreviousMonth()
+        val febState = viewModel.uiState.first {
+            !it.isLoading && it.selectedMonth == YearMonthKey(2026, 2)
+        }
+        val febData = assertNotNull(febState.data)
+        assertEquals(28, febData.dailyCashFlow.size)
+        assertEquals(BigDecimal("1500.00"), febData.dailyCashFlow[13].expenseMxn)
+
+        viewModel.onNextMonth()
+        val backToMarch = viewModel.uiState.first {
+            !it.isLoading && it.selectedMonth == YearMonthKey(2026, 3)
+        }
+        assertEquals(YearMonthKey(2026, 3), backToMarch.selectedMonth)
+    }
+
     private class TestEnv {
         val accountRepository = FakeAccountRepository()
         val categoryRepository = FakeCategoryRepository()

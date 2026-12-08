@@ -31,10 +31,13 @@ import androidx.compose.ui.unit.dp
 import app.pfm.finance.R
 import app.pfm.finance.core.util.CaptureLimits
 import app.pfm.finance.core.util.CaptureValidator
+import app.pfm.finance.core.util.MoneyFormatter
+import app.pfm.finance.domain.model.GoalKind
 import app.pfm.finance.domain.model.GoalProgress
 import app.pfm.finance.domain.model.SavingsGoal
 import app.pfm.finance.presentation.components.FormattedAmountText
 import app.pfm.finance.presentation.theme.LedgerSpacing
+import java.math.BigDecimal
 
 @Composable
 internal fun GoalDetailDialog(
@@ -58,23 +61,7 @@ internal fun GoalDetailDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s12),
             ) {
-                if (goal.purpose.isNotBlank()) {
-                    Text(
-                        text = goal.purpose,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FormattedAmountText(
-                    currency = goal.currency,
-                    amount = progress.savedAmount,
-                    prefixLabel = stringResource(R.string.goals_detail_saved),
-                )
-                FormattedAmountText(
-                    currency = goal.currency,
-                    amount = progress.remainingAmount,
-                    prefixLabel = stringResource(R.string.goals_detail_remaining),
-                )
+                GoalDetailAmountsSection(progress = progress)
                 GoalFundingAdviceCard(progress = progress)
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 GoalReminderConfigSection(
@@ -99,6 +86,39 @@ internal fun GoalDetailDialog(
             }
         },
     )
+}
+
+@Composable
+private fun GoalDetailAmountsSection(progress: GoalProgress) {
+    val goal = progress.goal
+    val isOpenSavings = goal.kind == GoalKind.SAVINGS && goal.targetAmount.compareTo(BigDecimal.ZERO) == 0
+    if (goal.purpose.isNotBlank()) {
+        Text(
+            text = goal.purpose,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    FormattedAmountText(
+        currency = goal.currency,
+        amount = progress.savedAmount,
+        prefixLabel = stringResource(R.string.goals_detail_saved),
+    )
+    if (goal.currency != progress.preferredCurrency) {
+        FormattedAmountText(
+            currency = progress.preferredCurrency,
+            amount = progress.savedInPreferredCurrency,
+            prefixLabel = stringResource(R.string.goals_preferred_equivalent),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (!isOpenSavings) {
+        FormattedAmountText(
+            currency = goal.currency,
+            amount = progress.remainingAmount,
+            prefixLabel = stringResource(R.string.goals_detail_remaining),
+        )
+    }
 }
 
 @Suppress("LongParameterList")
@@ -220,17 +240,17 @@ private fun GoalFundingAdviceCard(progress: GoalProgress) {
                 progress.isCompleted -> stringResource(R.string.goals_plan_completed)
                 topCategories.isNotEmpty() -> {
                     val catSummary = topCategories.joinToString(", ") {
-                        "${it.categoryName} (MXN ${it.amountMxn.toPlainString()})"
+                        "${it.categoryName} (MXN ${MoneyFormatter.formatAmount(it.amountMxn)})"
                     }
                     stringResource(
                         R.string.goals_advice_from_categories,
-                        plan.localViableSavingsMxn.toPlainString(),
+                        MoneyFormatter.formatAmount(plan.localViableSavingsMxn),
                         catSummary,
                     )
                 }
                 else -> stringResource(
                     R.string.goals_advice_general,
-                    plan.localViableSavingsMxn.toPlainString(),
+                    MoneyFormatter.formatAmount(plan.localViableSavingsMxn),
                 )
             }
             Text(

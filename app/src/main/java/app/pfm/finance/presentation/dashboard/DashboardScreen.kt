@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,13 +15,17 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +80,7 @@ fun DashboardScreen(
     onConsumeFeedback: () -> Unit = {},
     onDismissError: () -> Unit = {},
 ) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var editingPaymentsAccount by remember { mutableStateOf<Account?>(null) }
 
     SuccessToastEffect(
@@ -86,23 +92,38 @@ fun DashboardScreen(
         onDismiss = onDismissError,
     )
 
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = LedgerSpacing.s16)
-            .padding(bottom = LedgerSpacing.s24),
-        verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
-    ) {
-        Text(
-            text = stringResource(R.string.dashboard_heading),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = LedgerSpacing.s24),
-        )
-        DashboardBodyContent(
-            state = state,
-            onConfirmMonthRollover = onConfirmMonthRollover,
-            onEditCardPayments = { editingPaymentsAccount = it },
-        )
+    Column(modifier = modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text(stringResource(R.string.dashboard_tab_overview)) },
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = { Text(stringResource(R.string.dashboard_tab_month)) },
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                text = { Text(stringResource(R.string.dashboard_tab_accounts)) },
+            )
+        }
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = LedgerSpacing.s16)
+                .padding(top = LedgerSpacing.s16, bottom = LedgerSpacing.s24),
+            verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
+        ) {
+            DashboardBodyContent(
+                state = state,
+                selectedTab = selectedTab,
+                onConfirmMonthRollover = onConfirmMonthRollover,
+                onEditCardPayments = { editingPaymentsAccount = it },
+            )
+        }
     }
 
     val targetAccount = editingPaymentsAccount
@@ -121,6 +142,7 @@ fun DashboardScreen(
 @Composable
 private fun DashboardBodyContent(
     state: DashboardUiState,
+    selectedTab: Int,
     onConfirmMonthRollover: () -> Unit,
     onEditCardPayments: (Account) -> Unit,
 ) {
@@ -133,31 +155,33 @@ private fun DashboardBodyContent(
         )
         return
     }
-    val rolloverStatus = state.rolloverStatus
-    if (rolloverStatus != null && rolloverStatus.needsReconciliation) {
-        MonthRolloverBanner(
-            monthLabel = rolloverStatus.currentMonth.formatLocalizedMonth(),
-            isConfirming = state.isConfirmingRollover,
-            onConfirm = onConfirmMonthRollover,
+    when (selectedTab) {
+        0 -> {
+            val rolloverStatus = state.rolloverStatus
+            if (rolloverStatus != null && rolloverStatus.needsReconciliation) {
+                MonthRolloverBanner(
+                    monthLabel = rolloverStatus.currentMonth.formatLocalizedMonth(),
+                    isConfirming = state.isConfirmingRollover,
+                    onConfirm = onConfirmMonthRollover,
+                )
+            }
+            DashboardOverviewSection(summary = summary)
+            Text(
+                text = stringResource(
+                    R.string.dashboard_usd_rate,
+                    summary.usdExchangeRate.stripTrailingZeros().toPlainString(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        1 -> DashboardMonthSection(summary = summary)
+        else -> DashboardAccountsSection(
+            accounts = summary.activeAccounts,
+            liabilityPayments = summary.liabilityPayments,
+            onEditCardPayments = onEditCardPayments,
         )
     }
-    DashboardOverviewSection(summary = summary)
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-    DashboardMonthSection(summary = summary)
-    Text(
-        text = stringResource(
-            R.string.dashboard_usd_rate,
-            summary.usdExchangeRate.stripTrailingZeros().toPlainString(),
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-    DashboardAccountsSection(
-        accounts = summary.activeAccounts,
-        liabilityPayments = summary.liabilityPayments,
-        onEditCardPayments = onEditCardPayments,
-    )
 }
 
 @Composable

@@ -33,4 +33,12 @@ data class GoalContributionEntity(
     val amountMinor: Long,
     @ColumnInfo(name = "note")
     val note: String,
+    @ColumnInfo(name = "currency", defaultValue = "MXN")
+    val currency: String = "MXN",
+    @ColumnInfo(name = "converted_amount_minor_units")
+    val convertedAmountMinorUnits: Long? = null,
+    @ColumnInfo(name = "account_id")
+    val accountId: Long? = null,
+    @ColumnInfo(name = "transaction_id")
+    val transactionId: Long? = null,
 )

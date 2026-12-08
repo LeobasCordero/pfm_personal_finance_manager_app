@@ -95,9 +95,12 @@ internal class FakeCategoryRepository : CategoryRepository {
 
 internal class FakeTransactionRepository(
     private val accountRepository: FakeAccountRepository,
+    private val savingsGoalRepository: FakeSavingsGoalRepository? = null,
 ) : TransactionRepository {
     private val transactions = MutableStateFlow<Map<Long, Transaction>>(emptyMap())
     private var nextId = 1L
+    var lastGoalContribution: GoalContribution? = null
+        private set
 
     override suspend fun recordTransaction(
         transaction: Transaction,
@@ -119,6 +122,11 @@ internal class FakeTransactionRepository(
             updated = updated + (pairedId to pairedTransaction.copy(id = pairedId))
         }
         transactions.value = updated
+        if (goalContribution != null) {
+            val linked = goalContribution.copy(transactionId = assignedId)
+            lastGoalContribution = linked
+            savingsGoalRepository?.recordContribution(linked)
+        }
         return assignedId
     }
 
@@ -231,6 +239,10 @@ internal class FakePreferencesRepository : PreferencesRepository {
 
     override suspend fun updateLockOnResume(enabled: Boolean) {
         state.value = state.value.copy(lockOnResumeEnabled = enabled)
+    }
+
+    override suspend fun updatePreferredCurrency(currency: CurrencyCode) {
+        state.value = state.value.copy(preferredCurrency = currency)
     }
 }
 
