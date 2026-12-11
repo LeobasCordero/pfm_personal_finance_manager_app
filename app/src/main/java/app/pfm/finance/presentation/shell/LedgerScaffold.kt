@@ -1,5 +1,9 @@
 package app.pfm.finance.presentation.shell
 
+import android.app.Activity
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,16 +32,25 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.pfm.finance.R
 import app.pfm.finance.presentation.theme.LedgerSpacing
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val EXIT_BACK_WINDOW_MS = 2_000L
+
+@Suppress("LongParameterList")
 @Composable
 fun LedgerScaffold(
     title: String,
@@ -45,10 +58,16 @@ fun LedgerScaffold(
     onSection: (LedgerSection) -> Unit,
     modifier: Modifier = Modifier,
     currentRoute: Any? = null,
+    canNavigateBack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    DrawerAndExitBackHandler(
+        isDrawerOpen = drawerState.isOpen,
+        canNavigateBack = canNavigateBack,
+        onCloseDrawer = { scope.launch { drawerState.close() } },
+    )
     ModalNavigationDrawer(
         modifier = modifier,
         drawerState = drawerState,
@@ -67,29 +86,9 @@ fun LedgerScaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    title = {
-                        Text(text = title, style = MaterialTheme.typography.titleLarge)
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = { scope.launch { drawerState.open() } },
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.padding(start = LedgerSpacing.s8),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_menu_24),
-                                contentDescription = stringResource(R.string.open_index),
-                            )
-                        }
-                    },
+                LedgerTopBar(
+                    title = title,
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
                 )
             },
         ) { innerPadding ->
@@ -101,6 +100,78 @@ fun LedgerScaffold(
             ) {
                 content()
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LedgerTopBar(
+    title: String,
+    onOpenDrawer: () -> Unit,
+) {
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        title = {
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
+        },
+        navigationIcon = {
+            IconButton(
+                onClick = onOpenDrawer,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.padding(start = LedgerSpacing.s8),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_menu_24),
+                    contentDescription = stringResource(R.string.open_index),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun DrawerAndExitBackHandler(
+    isDrawerOpen: Boolean,
+    canNavigateBack: Boolean,
+    onCloseDrawer: () -> Unit,
+) {
+    val context = LocalContext.current
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
+    var activeToast by remember { mutableStateOf<Toast?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activeToast?.cancel()
+        }
+    }
+
+    BackHandler(enabled = isDrawerOpen) {
+        onCloseDrawer()
+    }
+
+    BackHandler(enabled = !isDrawerOpen && !canNavigateBack) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastBackPressMs > 0L && now - lastBackPressMs <= EXIT_BACK_WINDOW_MS) {
+            activeToast?.cancel()
+            activeToast = null
+            (context as? Activity)?.finish()
+        } else {
+            lastBackPressMs = now
+            activeToast?.cancel()
+            val toast = Toast.makeText(
+                context,
+                context.getString(R.string.back_press_again_to_exit),
+                Toast.LENGTH_SHORT,
+            )
+            activeToast = toast
+            toast.show()
         }
     }
 }

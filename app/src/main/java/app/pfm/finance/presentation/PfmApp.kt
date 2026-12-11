@@ -47,12 +47,15 @@ fun PfmApp(
             navController.popBackStack(startId, inclusive = false)
         }
     }
-    val current = navController.currentBackStackEntryAsState().value?.destination
+    val backStackEntry = navController.currentBackStackEntryAsState().value
+    val current = backStackEntry?.destination
+    val canNavigateBack = backStackEntry != null && navController.previousBackStackEntry != null
     val title = stringResource(titleFor(current))
     LedgerScaffold(
         title = title,
         sections = sections,
         currentRoute = routeFor(current),
+        canNavigateBack = canNavigateBack,
         onSection = { section -> navController.openSection(section.route) },
     ) {
         PfmNavHost(

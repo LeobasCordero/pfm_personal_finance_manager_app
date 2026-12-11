@@ -582,4 +582,6 @@
     <string name="reports_tip_strong_health_body">You maintained a healthy %1$d%% savings rate this month. Keep it up!</string>
     <string name="reports_tip_no_data_title">Record movements to get tips</string>
     <string name="reports_tip_no_data_body">No movements in this month yet. Log your income and expenses to see personalized tips.</string>
+    <string name="entry_target_account_needs_second">You need at least two active accounts to select a destination account.</string>
+    <string name="back_press_again_to_exit">Press back again to exit.</string>
 </resources>
