@@ -89,14 +89,9 @@ fun GoalsScreen(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = LedgerSpacing.s16)
-                .padding(bottom = LedgerSpacing.s24),
+                .padding(top = LedgerSpacing.s16, bottom = LedgerSpacing.s24),
             verticalArrangement = Arrangement.spacedBy(LedgerSpacing.s16),
         ) {
-            Text(
-                text = stringResource(R.string.goals_heading),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = LedgerSpacing.s16),
-            )
             if (state.pendingReminderCount > 0) {
                 GoalsReminderBanner(pendingCount = state.pendingReminderCount)
             }

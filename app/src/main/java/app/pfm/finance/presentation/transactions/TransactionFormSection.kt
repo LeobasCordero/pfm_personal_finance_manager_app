@@ -70,8 +70,8 @@ internal fun TransactionFormSection(
         )
         TransactionAmountBlock(state = state, onAmountChange = actions.onAmountChange)
         TransactionCurrencySelector(selected = state.currency, onSelect = actions.onCurrencyChange)
-        AccountSelectorsBlock(state = state, actions = actions)
         TransactionTypeSelector(selected = state.type, onSelect = actions.onTypeChange)
+        AccountSelectorsBlock(state = state, actions = actions)
         TransactionDetailsBlock(state = state, actions = actions)
         TransactionPrimaryButtonsRow(
             state = state,
@@ -251,6 +251,13 @@ private fun AccountSelectorsBlock(
             onSelect = { actions.onTargetAccountSelect(it.id) },
             enabled = targetCandidates.isNotEmpty(),
         )
+        if (targetCandidates.isEmpty()) {
+            Text(
+                text = stringResource(R.string.entry_target_account_needs_second),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
